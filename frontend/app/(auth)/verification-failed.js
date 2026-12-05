@@ -60,7 +60,7 @@ export default function VerificationFailedScreen() {
   };
 
   const handleSupportEmailPress = () => {
-    Linking.openURL('mailto:support@talkmingo.com').catch(err => {
+    Linking.openURL('mailto:support@tuktuk.com').catch(err => {
       console.log('Failed to open mail link:', err);
     });
   };
@@ -136,7 +136,7 @@ export default function VerificationFailedScreen() {
         <Text style={styles.supportText}>
           For any queries please contact{' '}
           <Text style={styles.supportEmail} onPress={handleSupportEmailPress}>
-            support@talkmingo.com
+            support@tuktuk.com
           </Text>
         </Text>
       </ScrollView>

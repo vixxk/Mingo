@@ -289,7 +289,7 @@ export default function ConnectingScreen() {
         
         if (userStr) {
           const user = JSON.parse(userStr);
-          callerName = user.name || user.username || 'TalkMingo User';
+          callerName = user.name || user.username || 'TukTuk User';
           callerId = user.id || user._id;
           userRole = user.role || 'USER';
         }

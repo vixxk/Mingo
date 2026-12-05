@@ -1307,7 +1307,7 @@ class AdminController {
         switch (status) {
           case 'paid':
             title = 'Payout Credited 🎉';
-            body = `Your payout of ${netStr}${tdsNote} has been credited. Thanks for being part of TalkMingo!`;
+            body = `Your payout of ${netStr}${tdsNote} has been credited. Thanks for being part of TukTuk!`;
             break;
           case 'approved':
             title = 'Payout Approved ✅';
@@ -2247,7 +2247,7 @@ class AdminController {
    * Returns chat logs with ONE CARD PER CHAT SESSION — each paid chat session
    * gets its own card and its own scoped message thread, mirroring how the
    * mobile app presents conversations. Conversations that never had a session
-   * (free-chat phase / Mingo Support threads) get a single "sessionless" card.
+   * (free-chat phase / TukTuk Support threads) get a single "sessionless" card.
    *
    * Pass `sessionId` (the card's `id`) to get a single card with its full
    * message thread for the detail page. Cards are paginated AFTER expansion,
@@ -2318,7 +2318,7 @@ class AdminController {
         const populatedParticipants = (conv.participants || []).filter(Boolean);
         const participantIds = populatedParticipants.map(p => p._id);
 
-        // A conversation is a "Mingo Support" thread when any participant is an admin.
+        // A conversation is a "TukTuk Support" thread when any participant is an admin.
         const adminParticipant = populatedParticipants.find(p => p && (p.role === 'ADMIN' || String(p.role || '').endsWith('_ADMIN')));
         const isAdminConv = !!adminParticipant;
 

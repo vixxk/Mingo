@@ -1,4 +1,4 @@
-package com.talkmingo.app
+package com.tuktuk.app
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -28,8 +28,8 @@ class CallForegroundService : Service() {
     companion object {
         const val CHANNEL_ID = "call_ongoing"
         const val NOTIFICATION_ID = 9902
-        const val ACTION_START = "com.talkmingo.app.action.START_CALL_SERVICE"
-        const val ACTION_STOP = "com.talkmingo.app.action.STOP_CALL_SERVICE"
+        const val ACTION_START = "com.tuktuk.app.action.START_CALL_SERVICE"
+        const val ACTION_STOP = "com.tuktuk.app.action.STOP_CALL_SERVICE"
 
         @Volatile
         var isRunning = false
@@ -122,7 +122,7 @@ class CallForegroundService : Service() {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
             wakeLock = pm.newWakeLock(
                 PowerManager.PARTIAL_WAKE_LOCK,
-                "mingo:call_foreground"
+                "tuktuk:call_foreground"
             ).apply {
                 acquire(4 * 60 * 60 * 1000L) // Max 4 hours
             }

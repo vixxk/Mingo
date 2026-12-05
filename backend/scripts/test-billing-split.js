@@ -31,7 +31,7 @@ const path = require('path');
 //    config/env picks it up.
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 const { MongoMemoryServer } = require('mongodb-memory-server');
-const TEST_DB = 'mingo_billing_test';
+const TEST_DB = 'tuktuk_billing_test';
 process.env.NODE_ENV = 'test';
 process.env.CALL_BILLING_INTERVAL_MS = '1500'; // fast billing ticks
 

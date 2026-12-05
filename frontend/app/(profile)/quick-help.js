@@ -25,7 +25,7 @@ const QUICK_HELP_DATA = [
     id: '1',
     question: 'Why am I unable to connect with any listener?',
     answer:
-      'All available listeners may be busy or offline at the moment. Please check your internet connection, app permissions, and coin balance, then try again after a few minutes. If the issue continues, contact TalkMingo Support.',
+      'All available listeners may be busy or offline at the moment. Please check your internet connection, app permissions, and coin balance, then try again after a few minutes. If the issue continues, contact TukTuk Support.',
   },
   {
     id: '2',
@@ -37,7 +37,7 @@ const QUICK_HELP_DATA = [
     id: '3',
     question: 'Why are coins not added to my wallet even after recharge?',
     answer:
-      'Please wait a few minutes for the transaction to process. If coins still don\'t appear, contact support@talkmingo.com with your transaction ID.',
+      'Please wait a few minutes for the transaction to process. If coins still don\'t appear, contact support@tuktuk.com with your transaction ID.',
   },
   {
     id: '4',

@@ -8,7 +8,7 @@ require('../models/ratingModel');
 
 async function initDatabase() {
   try {
-    console.log('🚀 Initializing TalkMingo database...');
+    console.log('🚀 Initializing TukTuk database...');
     await connectDB();
 
     

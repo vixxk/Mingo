@@ -1230,7 +1230,7 @@ function AudioCallScreenComponent() {
           <View style={styles.floatingTopRight}>
             {currentCoins !== null && (
               <View style={styles.coinsBadge}>
-                <Text style={{ fontSize: 12, marginRight: 4 }}>🪙</Text>
+                <Image source={require('../../images/coin_icon.png')} style={{ width: 14, height: 14, marginRight: 4 }} resizeMode="contain" />
                 <Text style={styles.coinsBadgeText}>{currentCoins}</Text>
               </View>
             )}

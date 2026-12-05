@@ -388,7 +388,7 @@ export default function LoginScreen() {
                     hasDismissedRejection = dismissed === 'true' || userDismissed === 'true';
                   } catch (e) {}
 
-                  // Show the Mingo "I Agree" popup on every user login
+                  // Show the TukTuk "I Agree" popup on every user login
                   // (never for listeners/admins) — rendered at the root layout.
                   if (String(role).toUpperCase() === 'USER') {
                     await AsyncStorage.setItem('pendingWelcomePopup', 'true');
@@ -631,11 +631,11 @@ export default function LoginScreen() {
               {}
               <View style={styles.footer}>
                 <Text style={styles.footerText}>By clicking, I Accept the </Text>
-                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.talkmingo.com/terms')}><Text style={styles.footerLink}>Terms & Conditions</Text></TouchableOpacity>
+                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.tuktuk.com/terms')}><Text style={styles.footerLink}>Terms & Conditions</Text></TouchableOpacity>
                 <Text style={styles.footerText}>, </Text>
-                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.talkmingo.com/privacy-policy')}><Text style={styles.footerLink}>Privacy Policy</Text></TouchableOpacity>
+                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.tuktuk.com/privacy-policy')}><Text style={styles.footerLink}>Privacy Policy</Text></TouchableOpacity>
                 <Text style={styles.footerText}> & </Text>
-                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.talkmingo.com/community-guidelines')}><Text style={styles.footerLink}>Community Guidelines</Text></TouchableOpacity>
+                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.tuktuk.com/community-guidelines')}><Text style={styles.footerLink}>Community Guidelines</Text></TouchableOpacity>
               </View>
 
             </Animated.View>

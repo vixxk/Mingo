@@ -1,4 +1,9 @@
-const { withAndroidManifest, withInfoPlist, withProjectBuildGradle } = require('@expo/config-plugins');
+const {
+  withAndroidManifest,
+  withInfoPlist,
+  withProjectBuildGradle,
+  withGradleProperties,
+} = require('@expo/config-plugins');
 
 // Agora's react-native-agora README recommends excluding the screen-sharing
 // extension when it isn't used. It ships as a separate AAR that would otherwise
@@ -82,11 +87,11 @@ const withAgoraIosPermissions = (config) => {
     // rendering never hits a missing usage-description crash on iOS.
     if (!config.modResults.NSCameraUsageDescription) {
       config.modResults.NSCameraUsageDescription =
-        'Allow TalkMingo to access your camera for video calls.';
+        'Allow TukTuk to access your camera for video calls.';
     }
     if (!config.modResults.NSMicrophoneUsageDescription) {
       config.modResults.NSMicrophoneUsageDescription =
-        'Allow TalkMingo to access your microphone for audio and video calls.';
+        'Allow TukTuk to access your microphone for audio and video calls.';
     }
     if (!Array.isArray(config.modResults.UIBackgroundModes)) {
       config.modResults.UIBackgroundModes = [];
@@ -101,10 +106,30 @@ const withAgoraIosPermissions = (config) => {
   });
 };
 
+const withAgoraGradleProperties = (config) => {
+  return withGradleProperties(config, (config) => {
+    const key = 'android.uniquePackageNames';
+    const existing = config.modResults.find(
+      (item) => item.type === 'property' && item.key === key
+    );
+    if (existing) {
+      existing.value = 'false';
+    } else {
+      config.modResults.push({
+        type: 'property',
+        key,
+        value: 'false',
+      });
+    }
+    return config;
+  });
+};
+
 const withAgora = (config) => {
   config = withAgoraProjectBuildGradle(config);
   config = withAgoraAndroidPermissions(config);
   config = withAgoraIosPermissions(config);
+  config = withAgoraGradleProperties(config);
   return config;
 };
 

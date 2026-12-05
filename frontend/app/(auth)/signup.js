@@ -323,7 +323,7 @@ export default function SignupScreen() {
     } else {
       const age = calculateAgeFromDob(formattedDob);
       if (age === null || age < 18) {
-        newErrors.dob = 'You must be at least 18 years old to join TalkMingo';
+        newErrors.dob = 'You must be at least 18 years old to join TukTuk';
       }
     }
 
@@ -483,7 +483,7 @@ export default function SignupScreen() {
                 </LinearGradient>
               </View>
               <Text style={styles.modalTitle}>Account Created!</Text>
-              <Text style={styles.modalText}>Welcome to TalkMingo, {userName}!</Text>
+              <Text style={styles.modalText}>Welcome to TukTuk, {userName}!</Text>
               <TouchableOpacity 
                 activeOpacity={0.8}
                 onPress={async () => {
@@ -615,7 +615,7 @@ export default function SignupScreen() {
 
               <Text style={styles.header}>Create Account</Text>
               <Text style={styles.description}>
-                Join TalkMingo and connect with listeners anytime, anywhere.
+                Join TukTuk and connect with listeners anytime, anywhere.
               </Text>
 
               {}
@@ -818,11 +818,11 @@ export default function SignupScreen() {
               {}
               <View style={styles.footer}>
                 <Text style={styles.footerText}>By clicking, I Accept the </Text>
-                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.talkmingo.com/terms')}><Text style={styles.footerLink}>Terms & Conditions</Text></TouchableOpacity>
+                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.tuktuk.com/terms')}><Text style={styles.footerLink}>Terms & Conditions</Text></TouchableOpacity>
                 <Text style={styles.footerText}>, </Text>
-                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.talkmingo.com/privacy-policy')}><Text style={styles.footerLink}>Privacy Policy</Text></TouchableOpacity>
+                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.tuktuk.com/privacy-policy')}><Text style={styles.footerLink}>Privacy Policy</Text></TouchableOpacity>
                 <Text style={styles.footerText}> & </Text>
-                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.talkmingo.com/community-guidelines')}><Text style={styles.footerLink}>Community Guidelines</Text></TouchableOpacity>
+                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.tuktuk.com/community-guidelines')}><Text style={styles.footerLink}>Community Guidelines</Text></TouchableOpacity>
               </View>
 
             </Animated.View>

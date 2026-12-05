@@ -106,7 +106,7 @@ export default function SplashScreenPage() {
         setShowPermissionScreen(true);
         Alert.alert(
           "Permissions Required",
-          "Audio, Video, and Notification permissions are required to use TalkMingo. Please grant all permissions to proceed.",
+          "Audio, Video, and Notification permissions are required to use TukTuk. Please grant all permissions to proceed.",
           [
             { text: "Open Settings", onPress: handleOpenSettings },
             { text: "Try Again", onPress: () => requestAndVerify() }
@@ -268,10 +268,10 @@ export default function SplashScreenPage() {
       }),
     ]).start();
 
-    // Request permissions immediately after initial splash mount
+    // Request permissions and transition after initial splash mount (+2s display time)
     const timer = setTimeout(() => {
       requestAndVerify();
-    }, 300);
+    }, 2300);
 
     return () => clearTimeout(timer);
   }, [_restart]);
@@ -303,7 +303,7 @@ export default function SplashScreenPage() {
         <View style={styles.permissionCard}>
           <Text style={styles.permissionTitle}>Permissions Required</Text>
           <Text style={styles.permissionDesc}>
-            To start using TalkMingo for calling and chatting with listeners, please allow the following permissions:
+            To start using TukTuk for calling and chatting with listeners, please allow the following permissions:
           </Text>
 
           <View style={styles.permissionList}>
@@ -367,7 +367,7 @@ export default function SplashScreenPage() {
       <Animated.View style={[styles.content, { opacity: fadeAnim, transform: [{ scale: scaleAnim }] }]}>
         <View style={styles.logoRow}>
           <Image 
-            source={require('../images/TalkMingo Splash Text.png')} 
+            source={require('../images/tuktuk_horizontal.png')} 
             style={{ width: SCREEN_WIDTH * 0.8, height: SCREEN_HEIGHT * 0.2 }} 
             resizeMode="contain" 
           />

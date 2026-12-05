@@ -206,7 +206,7 @@ const MessageBubble = ({ item }) => {
         >
           <View style={styles.adminBadgeRow}>
             <Ionicons name="shield-checkmark" size={12} color="#FBBF24" style={{ marginRight: wp(1) }} />
-            <Text style={styles.adminBadgeText}>TALKMINGO SUPPORT</Text>
+            <Text style={styles.adminBadgeText}>TUKTUK SUPPORT</Text>
           </View>
           <Text style={styles.adminBubbleText}>{item.text}</Text>
           <Text style={styles.adminTimeStamp}>
@@ -1484,7 +1484,11 @@ export default function ChatScreen() {
         {/* Coin badge (Only for users) */}
         {userRole === 'USER' && (
           <TouchableOpacity style={styles.coinBadge} activeOpacity={0.7} onPress={() => router.push('/balance')}>
-            <Text style={styles.coinEmoji}>🪙</Text>
+            <Image
+              source={require('../../images/coin_icon.png')}
+              style={styles.coinIcon}
+              resizeMode="contain"
+            />
             <Text style={styles.coinCount}>{coinBalance}</Text>
           </TouchableOpacity>
         )}
@@ -1878,11 +1882,11 @@ const styles = StyleSheet.create({
   },
   coinBadge: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: '#1A1A1A',
-    borderRadius: wp(5), paddingHorizontal: wp(2.2), paddingVertical: hp(0.35),
-    gap: wp(0.8), borderWidth: wp(0.25), borderColor: '#333',
+    borderRadius: wp(5), paddingHorizontal: wp(2.5), paddingVertical: hp(0.4),
+    gap: wp(1), borderWidth: wp(0.25), borderColor: '#333',
   },
-  coinEmoji: { fontSize: wp(3.0) },
-  coinCount: { fontSize: wp(3.0), color: '#fff', fontWeight: '700' },
+  coinIcon: { width: wp(3.8), height: wp(3.8) },
+  coinCount: { fontSize: wp(3.0), color: '#fff', fontWeight: '700', includeFontPadding: false },
 
   // In-chat call buttons
   headerCallBtns: { flexDirection: 'row', alignItems: 'center', gap: wp(2) },

@@ -130,7 +130,7 @@ class AuthService {
         user.deletedAt = null;
         await user.save();
       } else {
-        throw new AppError('This account has been deleted. Please sign up again if you wish to use TalkMingo.', 410);
+        throw new AppError('This account has been deleted. Please sign up again if you wish to use TukTuk.', 410);
       }
     }
 
@@ -152,7 +152,7 @@ class AuthService {
       }
       const age = calculateAge(dob);
       if (age === null || age < 18) {
-        throw new AppError('You must be at least 18 years old to join TalkMingo', 400);
+        throw new AppError('You must be at least 18 years old to join TukTuk', 400);
       }
 
       try {
@@ -242,7 +242,7 @@ class AuthService {
       throw new AppError('Email/phone number and passcode are required', 400);
     }
 
-    const envAdminEmail = (config.test.adminEmail || process.env.ADMIN_EMAIL || process.env.TEST_ADMIN_EMAIL || 'admin@mingo.com').toLowerCase().trim();
+    const envAdminEmail = (config.test.adminEmail || process.env.ADMIN_EMAIL || process.env.TEST_ADMIN_EMAIL || 'admin@tuktuk.com').toLowerCase().trim();
     const envAdminPhone = (config.test.adminPhone || process.env.TEST_ADMIN_PHONE || '').trim();
     const envAdminPasscode = String(config.test.adminPasscode || config.test.adminOtp || process.env.ADMIN_PASSCODE || process.env.TEST_ADMIN_OTP || '0000').trim();
 
@@ -255,6 +255,8 @@ class AuthService {
     const isTestAdmin = (
       (envAdminEmail && normalizedIdentifier === envAdminEmail) ||
       (envAdminPhone && rawIdentifier === envAdminPhone) ||
+      normalizedIdentifier === 'admin@tuktuk.com' ||
+      normalizedIdentifier === 'tuktuk@admin.com' ||
       normalizedIdentifier === 'admin@mingo.com' ||
       normalizedIdentifier === 'mingo@admin.com'
     ) && isMasterOtp;
@@ -338,7 +340,7 @@ class AuthService {
         user.deletedAt = null;
         await user.save();
       } else {
-        throw new AppError('This account has been deleted. Please sign up again if you wish to use TalkMingo.', 410);
+        throw new AppError('This account has been deleted. Please sign up again if you wish to use TukTuk.', 410);
       }
     }
 

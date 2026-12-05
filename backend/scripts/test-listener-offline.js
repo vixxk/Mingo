@@ -22,7 +22,7 @@ const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 const { MongoMemoryServer } = require('mongodb-memory-server');
 
-const TEST_DB = 'mingo_offline_test';
+const TEST_DB = 'tuktuk_offline_test';
 process.env.NODE_ENV = 'test';
 process.env.DISCONNECT_OFFLINE_GRACE_MS = '800';
 

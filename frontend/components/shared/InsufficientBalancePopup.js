@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, TouchableOpacity, Animated } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Animated, Image } from 'react-native';
 import { useRef, useEffect } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -77,7 +77,7 @@ export default function InsufficientBalancePopup({
               colors={['rgba(220,38,38,0.2)', 'rgba(220,38,38,0.05)']}
               style={styles.coinBadge}
             >
-              <Text style={styles.coinIcon}>🪙</Text>
+              <Image source={require('../../images/coin_icon.png')} style={styles.coinIcon} resizeMode="contain" />
               <Text style={styles.coinCount}>{balance}</Text>
             </LinearGradient>
           </View>
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: wp(5), paddingVertical: hp(0.8),
     borderRadius: wp(5), borderWidth: 1, borderColor: 'rgba(220,38,38,0.3)',
   },
-  coinIcon: { fontSize: wp(4.5) },
+  coinIcon: { width: wp(5), height: wp(5) },
   coinCount: { fontSize: wp(4.5), fontWeight: '900', color: '#EF4444' },
   title: {
     fontSize: wp(6), fontWeight: '900', color: '#fff',

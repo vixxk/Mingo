@@ -123,7 +123,7 @@ export default function InCallRechargePopup({ visible, onClose, onRechargeSucces
           ) : null}
 
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: vs(4) }}>
-            <Text style={{ fontSize: 18, marginRight: 6 }}>🪙</Text>
+            <Image source={require('../../images/coin_icon.png')} style={{ width: ms(20), height: ms(20), marginRight: 6 }} resizeMode="contain" />
             <Text style={styles.title}>Quick Recharge</Text>
           </View>
           <Text style={styles.subtitle}>

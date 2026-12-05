@@ -168,13 +168,13 @@ export default function ProfileScreen() {
     if (item.action === 'issue') {
       setShowIssuePopup(true);
     } else if (item.action === 'privacy') {
-      Linking.openURL('https://www.talkmingo.com/privacy-policy');
+      Linking.openURL('https://www.tuktuk.com/privacy-policy');
     } else if (item.action === 'terms') {
-      Linking.openURL('https://www.talkmingo.com/terms');
+      Linking.openURL('https://www.tuktuk.com/terms');
     } else if (item.action === 'guidelines') {
-      Linking.openURL('https://www.talkmingo.com/community-guidelines');
+      Linking.openURL('https://www.tuktuk.com/community-guidelines');
     } else if (item.action === 'safety') {
-      Linking.openURL('https://www.talkmingo.com/safety-center');
+      Linking.openURL('https://www.tuktuk.com/safety-center');
     } else if (item.action === 'delete') {
       setShowDeletePopup(true);
     } else if (item.route) {

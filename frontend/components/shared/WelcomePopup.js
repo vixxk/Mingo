@@ -19,7 +19,7 @@ const GuidelineItem = ({ icon, title, description }) => (
 export default function WelcomePopup({ visible, onAgree, onClose }) {
   const slideAnim = useRef(new Animated.Value(500)).current;
   const overlayAnim = useRef(new Animated.Value(0)).current;
-  const [step, setStep] = useState(1); // 1 = 18+ Age confirmation, 2 = Welcome to Mingo guidelines
+  const [step, setStep] = useState(1); // 1 = 18+ Age confirmation, 2 = Welcome to TukTuk guidelines
   const [isChecked, setIsChecked] = useState(false);
 
   useEffect(() => {
@@ -92,11 +92,11 @@ export default function WelcomePopup({ visible, onAgree, onClose }) {
 
                 <Text style={styles.termsText}>
                   By continuing, you confirm that you are 18 years or older and agree to our{' '}
-                  <Text style={styles.termsLink} onPress={() => Linking.openURL('https://www.talkmingo.com/terms')}>
+                  <Text style={styles.termsLink} onPress={() => Linking.openURL('https://www.tuktuk.com/terms')}>
                     Terms & Conditions
                   </Text>{' '}
                   and{' '}
-                  <Text style={styles.termsLink} onPress={() => Linking.openURL('https://www.talkmingo.com/community-guidelines')}>
+                  <Text style={styles.termsLink} onPress={() => Linking.openURL('https://www.tuktuk.com/community-guidelines')}>
                     Community Guidelines
                   </Text>.
                 </Text>
@@ -145,7 +145,7 @@ export default function WelcomePopup({ visible, onAgree, onClose }) {
               </View>
             </>
           ) : (
-            /* STEP 2: Welcome to Mingo Guidelines */
+            /* STEP 2: Welcome to TukTuk Guidelines */
             <>
               <ScrollView
                 style={styles.scrollArea}
@@ -153,7 +153,7 @@ export default function WelcomePopup({ visible, onAgree, onClose }) {
                 showsVerticalScrollIndicator={false}
                 bounces={false}
               >
-                <Text style={styles.welcomeTitleStep2}>Welcome to TalkMingo</Text>
+                <Text style={styles.welcomeTitleStep2}>Welcome to TukTuk</Text>
                 <Text style={styles.welcomeSubtitleStep2}>Let's keep this space safe.</Text>
 
                 <View style={styles.guidelinesContainer}>
@@ -175,15 +175,15 @@ export default function WelcomePopup({ visible, onAgree, onClose }) {
                 </View>
 
                 <Text style={styles.termsTextStep2}>
-                  By using TalkMingo, you're agreeing to adhere to our values as well as our{' '}
-                  <Text style={styles.termsLink} onPress={() => Linking.openURL('https://www.talkmingo.com/terms')}>
+                  By using TukTuk, you're agreeing to adhere to our values as well as our{' '}
+                  <Text style={styles.termsLink} onPress={() => Linking.openURL('https://www.tuktuk.com/terms')}>
                     Terms & Conditions
                   </Text>,{' '}
-                  <Text style={styles.termsLink} onPress={() => Linking.openURL('https://www.talkmingo.com/privacy-policy')}>
+                  <Text style={styles.termsLink} onPress={() => Linking.openURL('https://www.tuktuk.com/privacy-policy')}>
                     Privacy Policy
                   </Text>{' '}
                   and{' '}
-                  <Text style={styles.termsLink} onPress={() => Linking.openURL('https://www.talkmingo.com/community-guidelines')}>
+                  <Text style={styles.termsLink} onPress={() => Linking.openURL('https://www.tuktuk.com/community-guidelines')}>
                     Community Guidelines
                   </Text>
                 </Text>

@@ -173,7 +173,11 @@ export default function DiamondToTalksScreen() {
 
         {/* Exchange rate Card */}
         <View style={styles.exchangeCard}>
-          <Text style={styles.exchangeText}>10 🪙 = 1 💎</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={styles.exchangeText}>10 </Text>
+            <Image source={require('../../images/coin_icon.png')} style={{ width: wp(5), height: wp(5) }} resizeMode="contain" />
+            <Text style={styles.exchangeText}> = 1 💎</Text>
+          </View>
         </View>
 
         {/* Rates breakdown with golden colors */}
@@ -207,19 +211,19 @@ export default function DiamondToTalksScreen() {
 
         <Text style={styles.supportText}>
           For any queries please contact{' '}
-          <Text style={styles.supportEmail} onPress={() => Linking.openURL('mailto:support@talkmingo.com')}>support@talkmingo.com</Text>
+          <Text style={styles.supportEmail} onPress={() => Linking.openURL('mailto:support@tuktuk.com')}>support@tuktuk.com</Text>
         </Text>
 
         <View style={styles.linksContainer}>
-          <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.talkmingo.com/terms')}>
+          <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.tuktuk.com/terms')}>
             <Text style={styles.policyLink}>Terms</Text>
           </TouchableOpacity>
           <Text style={styles.policyDivider}>|</Text>
-          <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.talkmingo.com/privacy-policy')}>
+          <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.tuktuk.com/privacy-policy')}>
             <Text style={styles.policyLink}>Privacy</Text>
           </TouchableOpacity>
           <Text style={styles.policyDivider}>|</Text>
-          <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.talkmingo.com/community-guidelines')}>
+          <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.tuktuk.com/community-guidelines')}>
             <Text style={styles.policyLink}>Guidelines</Text>
           </TouchableOpacity>
         </View>

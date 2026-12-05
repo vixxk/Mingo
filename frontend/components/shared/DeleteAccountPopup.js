@@ -113,7 +113,7 @@ export default function DeleteAccountPopup({ visible, onClose, onConfirm, isDele
               <View style={st.noticeBox}>
                 <Ionicons name="information-circle" size={wp(5)} color="#FCA5A5" style={{ marginRight: wp(2) }} />
                 <Text style={st.noticeText}>
-                  You will be redirected to the secure TalkMingo account deletion web page to specify your reason and confirm deletion.
+                  You will be redirected to the secure TukTuk account deletion web page to specify your reason and confirm deletion.
                 </Text>
               </View>
 
@@ -143,16 +143,16 @@ export default function DeleteAccountPopup({ visible, onClose, onConfirm, isDele
 
                 <Text style={st.infoFooter}>
                   For more information, please refer to our{'\n'}
-                  <Text style={st.linkText} onPress={() => Linking.openURL('https://www.talkmingo.com/privacy-policy')}>Privacy Policy</Text> and{' '}
-                  <Text style={st.linkText} onPress={() => Linking.openURL('https://www.talkmingo.com/terms')}>Terms of Service</Text>
+                  <Text style={st.linkText} onPress={() => Linking.openURL('https://www.tuktuk.com/privacy-policy')}>Privacy Policy</Text> and{' '}
+                  <Text style={st.linkText} onPress={() => Linking.openURL('https://www.tuktuk.com/terms')}>Terms of Service</Text>
                 </Text>
               </View>
 
               {/* Help Text */}
               <Text style={st.helpText}>
                 Need help? Please write to:{' '}
-                <Text style={st.helpEmail} onPress={() => Linking.openURL('mailto:support@talkmingo.com')}>
-                  support@talkmingo.com
+                <Text style={st.helpEmail} onPress={() => Linking.openURL('mailto:support@tuktuk.com')}>
+                  support@tuktuk.com
                 </Text>
               </Text>
 

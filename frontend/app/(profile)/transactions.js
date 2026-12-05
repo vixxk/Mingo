@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
+  Image,
   StyleSheet,
   TouchableOpacity,
   FlatList,
@@ -202,7 +203,7 @@ export default function TransactionsScreen() {
                 </View>
               ) : (
                 <View style={styles.coinIconContainer}>
-                  <Text style={{ fontSize: ms(12) }}>🪙</Text>
+                  <Image source={require('../../images/coin_icon.png')} style={{ width: ms(14), height: ms(14) }} resizeMode="contain" />
                 </View>
               )
             ) : (
@@ -228,7 +229,7 @@ export default function TransactionsScreen() {
         </TouchableOpacity>
         {userRole !== 'LISTENER' && (
           <View style={styles.balanceBadge}>
-            <Text style={{ fontSize: 14 }}>🪙</Text>
+            <Image source={require('../../images/coin_icon.png')} style={styles.balanceCoinIcon} resizeMode="contain" />
             <Text style={styles.balanceText}>{balance}</Text>
           </View>
         )}
@@ -312,15 +313,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    gap: 6,
+    paddingHorizontal: wp(3),
+    paddingVertical: hp(0.6),
+    borderRadius: wp(5),
+    gap: wp(1.5),
+  },
+  balanceCoinIcon: {
+    width: wp(4),
+    height: wp(4),
   },
   balanceText: {
     color: '#fff',
     fontSize: ms(14),
     fontFamily: 'Inter_600SemiBold',
+    includeFontPadding: false,
   },
   tabsContainer: {
     marginTop: vs(10),

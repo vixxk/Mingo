@@ -1,4 +1,4 @@
-package com.talkmingo.app
+package com.tuktuk.app
 
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.NativeModule

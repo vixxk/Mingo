@@ -1,7 +1,7 @@
 {
-  "name": "talkmingo-backend",
+  "name": "tuktuk-backend",
   "version": "1.0.0",
-  "description": "TalkMingo - Connect with listeners via audio/video calls",
+  "description": "TukTuk - Connect with listeners via audio/video calls",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
@@ -9,7 +9,7 @@
     "db:init": "node src/config/initDb.js"
   },
   "keywords": [
-    "mingo",
+    "tuktuk",
     "audio-calls",
     "video-calls",
     "zegocloud"

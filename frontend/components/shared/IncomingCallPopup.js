@@ -193,10 +193,10 @@ const DedicatedCallPage = ({ call, onAccept, onReject }) => {
         style={styles.gradientBackground}
       >
         <SafeAreaView style={styles.safeArea}>
-          {/* Top Bar with TalkMingo Logo on Top Left */}
+          {/* Top Bar with TukTuk Logo on Top Left */}
           <View style={styles.headerRow}>
             <Image
-              source={require('../../images/TalkMingo Splash Text.png')}
+              source={require('../../images/tuktuk_horizontal.png')}
               style={styles.logoImage}
               resizeMode="contain"
             />
@@ -214,7 +214,7 @@ const DedicatedCallPage = ({ call, onAccept, onReject }) => {
             </Animated.View>
 
             <Text style={styles.callerName} numberOfLines={1}>
-              {call.callerName || 'TalkMingo User'}
+              {call.callerName || 'TukTuk User'}
             </Text>
 
             <Text style={styles.callTypeSubtitle}>

@@ -232,7 +232,7 @@ export default function BalanceScreen() {
         state: 'failed',
         coins: pkgToBuy.coins,
         newBalance: previousBalance,
-        errorMessage: e?.response?.data?.message || 'Incase any amount was deducted, please contact support@talkmingo.com',
+        errorMessage: e?.response?.data?.message || 'Incase any amount was deducted, please contact support@tuktuk.com',
       });
     } finally {
       purchasingRef.current = false;
@@ -296,7 +296,7 @@ export default function BalanceScreen() {
         <View style={styles.headerBadges}>
           <View style={styles.headerCoinBadge}>
             <Image
-              source={require('../../images/insufficient balance/twemoji_coin.png')}
+              source={require('../../images/coin_icon.png')}
               style={styles.headerCoinIcon}
               resizeMode="contain"
             />
@@ -330,12 +330,12 @@ export default function BalanceScreen() {
           {/* Footer Info */}
           <View style={styles.footerInfo}>
             <Text style={styles.footerRate}>
-              10 <Image source={require('../../images/insufficient balance/twemoji_coin.png')} style={{width: wp(4.5), height: wp(4.5), transform: [{ translateY: 2.5 }]}} /> = 1 💎
+              10 <Image source={require('../../images/coin_icon.png')} style={{width: wp(4.5), height: wp(4.5), transform: [{ translateY: 2.5 }]}} /> = 1 💎
             </Text>
             <TouchableOpacity activeOpacity={0.7} onPress={() => router.push('/(wallet)/diamond-talks')}>
               <Text style={styles.footerLink}>Learn more about Diamonds</Text>
             </TouchableOpacity>
-            <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.talkmingo.com/refund-policy')}>
+            <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.tuktuk.com/refund-policy')}>
               <Text style={styles.refundLink}>Refund Policy</Text>
             </TouchableOpacity>
           </View>
@@ -399,9 +399,9 @@ export default function BalanceScreen() {
   );
 }
 
-const CARD_GAP = wp(1.2);
-const PADDING_H = wp(2.5);
-const CARD_W = (wp(100) - (PADDING_H * 2) - (CARD_GAP * 3)) / 4;
+const CARD_GAP = wp(2);
+const PADDING_H = wp(3);
+const CARD_W = Math.floor((wp(100) - (PADDING_H * 2) - (CARD_GAP * 2)) / 3 - 0.5);
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },
@@ -425,13 +425,13 @@ const styles = StyleSheet.create({
   
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: CARD_GAP, justifyContent: 'flex-start' },
 
-  cardWrapper: { width: CARD_W, marginBottom: hp(1) },
+  cardWrapper: { width: CARD_W, marginBottom: hp(1.2) },
   card: { 
     borderRadius: wp(3.5), 
     paddingVertical: hp(0.8),
     paddingHorizontal: wp(1),
     alignItems: 'center',
-    height: hp(18.5),
+    height: hp(19),
     justifyContent: 'space-between',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.09)',
@@ -446,71 +446,71 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   badgeSlot: {
-    height: hp(2.2),
+    height: hp(2.3),
     justifyContent: 'center',
     alignItems: 'center',
     width: '100%',
   },
   badgeContainer: {
-    paddingHorizontal: wp(1.2),
-    paddingVertical: hp(0.1),
+    paddingHorizontal: wp(1.4),
+    paddingVertical: hp(0.12),
     borderRadius: wp(1.2),
-    maxWidth: CARD_W - wp(1.5),
+    maxWidth: CARD_W - wp(1),
   },
   badgeText: {
-    fontSize: wp(1.9),
+    fontSize: wp(2.2),
     fontWeight: '700',
   },
   coinIconWrap: {
-    height: hp(6.2),
-    width: CARD_W - wp(2),
+    height: hp(6.5),
+    width: CARD_W - wp(1.5),
     alignItems: 'center',
     justifyContent: 'center',
   },
   coinIcon: {
-    width: wp(12.5),
-    height: wp(12.5),
+    width: wp(14),
+    height: wp(14),
   },
   coinAmountSlot: {
-    height: hp(2.2),
+    height: hp(2.3),
     justifyContent: 'center',
     alignItems: 'center',
   },
   coinAmount: {
-    fontSize: wp(3.8),
+    fontSize: wp(4.4),
     color: '#fff',
     fontWeight: '800',
   },
   discountSlot: {
-    height: hp(2.2),
+    height: hp(2.3),
     justifyContent: 'center',
     alignItems: 'center',
   },
   discountPill: {
     backgroundColor: '#6B21A8',
-    paddingHorizontal: wp(1.2),
+    paddingHorizontal: wp(1.5),
     paddingVertical: hp(0.12),
     borderRadius: wp(1.5),
   },
   discountLabel: {
-    fontSize: wp(1.8),
+    fontSize: wp(2.1),
     color: '#F3E8FF',
     fontWeight: '700',
   },
   priceRow: {
-    height: hp(2.2),
+    height: hp(2.3),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: wp(0.6),
+    gap: wp(0.8),
   },
   priceOld: {
-    fontSize: wp(2.0),
+    fontSize: wp(2.3),
     color: '#9CA3AF',
     textDecorationLine: 'line-through',
   },
   priceNew: {
-    fontSize: wp(3.1),
+    fontSize: wp(3.6),
     color: '#fff',
     fontWeight: '700',
   },

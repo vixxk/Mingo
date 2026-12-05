@@ -472,7 +472,7 @@ const initSocket = (server) => {
           if (recipientIdStr && !isRecipientInConvRoom) {
             io.to(`user_${recipientIdStr}`).emit('receive_message', message);
             PushService.sendPushNotification(recipientIdStr, {
-              title: sender.name || 'TalkMingo',
+              title: sender.name || 'TukTuk',
               body: type === 'text' ? content : `Sent a ${type}`,
               data: { 
                 url: `/chat?id=${conversationId}`,
@@ -614,7 +614,7 @@ const initSocket = (server) => {
         
         // Send push notification so recipient is informed when not in conversation room
         PushService.sendPushNotification(recipientIdStr, {
-          title: sender.name || 'TalkMingo',
+          title: sender.name || 'TukTuk',
           body: type === 'text' ? content : `Sent a ${type}`,
           data: { 
             url: `/chat?id=${conversationId}`,

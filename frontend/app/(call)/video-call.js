@@ -1262,7 +1262,7 @@ function VideoCallScreenComponent() {
           <View style={styles.floatingTopRight}>
             {currentCoins !== null && !isListener && (
               <View style={styles.coinsBadge}>
-                <Text style={{ fontSize: 12, marginRight: 4 }}>🪙</Text>
+                <Image source={require('../../images/coin_icon.png')} style={{ width: 14, height: 14, marginRight: 4 }} resizeMode="contain" />
                 <Text style={styles.coinsBadgeText}>{currentCoins}</Text>
               </View>
             )}
@@ -1424,7 +1424,7 @@ function VideoCallScreenComponent() {
         <View style={styles.topBarRight}>
           {currentCoins !== null && !isListener && (
             <View style={styles.coinsBadgeInline}>
-              <Text style={{ fontSize: 12, marginRight: 4 }}>🪙</Text>
+              <Image source={require('../../images/coin_icon.png')} style={{ width: 14, height: 14, marginRight: 4 }} resizeMode="contain" />
               <Text style={styles.coinsBadgeInlineText}>{currentCoins}</Text>
             </View>
           )}

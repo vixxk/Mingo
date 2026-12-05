@@ -139,7 +139,7 @@ export default function NetworkErrorScreen() {
         visible: true,
         message: !hasInternet
           ? 'No internet connection. Please check your network connection.'
-          : 'Server Unreachable: We cannot reach the TalkMingo servers. Please try again later.',
+          : 'Server Unreachable: We cannot reach the TukTuk servers. Please try again later.',
         type: 'error'
       });
     } finally {
@@ -178,9 +178,9 @@ export default function NetworkErrorScreen() {
   }, [retrying, status]);
 
   const handleContactSupport = () => {
-    Linking.openURL('mailto:support@talkmingo.com?subject=Network%20Issue%20Report').catch((err) => {
+    Linking.openURL('mailto:support@tuktuk.com?subject=Network%20Issue%20Report').catch((err) => {
       console.error('Failed to open email client:', err);
-      Alert.alert('Error', 'Unable to open email client. Please email us at support@talkmingo.com');
+      Alert.alert('Error', 'Unable to open email client. Please email us at support@tuktuk.com');
     });
   };
 
@@ -210,7 +210,7 @@ export default function NetworkErrorScreen() {
           {status === 'restored'
             ? 'Welcoming you back... We are redirecting you to your screen.'
             : internetStatus === 'online'
-            ? 'TalkMingo servers are currently unreachable. We are working to restore connection. Please try again in a few moments.'
+            ? 'TukTuk servers are currently unreachable. We are working to restore connection. Please try again in a few moments.'
             : "We couldn't complete your request. Please check your internet connection and try again."}
         </Text>
 

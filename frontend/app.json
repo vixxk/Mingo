@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "TalkMingo",
-    "slug": "frontend",
-    "scheme": "talkmingo",
+    "name": "TukTuk",
+    "slug": "tuktuk",
+    "scheme": "tuktuk",
     "version": "1.0.0",
     "runtimeVersion": {
       "policy": "appVersion"
@@ -18,12 +18,21 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.vixxk.mingo",
+      "bundleIdentifier": "com.vixxk.tuktuk",
       "googleServicesFile": "./GoogleService-Info.plist"
     },
     "plugins": [
       "expo-router",
       "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#000000",
+          "image": "./images/logo.png",
+          "imageWidth": 200,
+          "resizeMode": "contain"
+        }
+      ],
       [
         "expo-build-properties",
         {
@@ -65,8 +74,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow TalkMingo to access your camera for video calls.",
-          "microphonePermission": "Allow TalkMingo to access your microphone for audio and video calls."
+          "cameraPermission": "Allow TukTuk to access your camera for video calls.",
+          "microphonePermission": "Allow TukTuk to access your microphone for audio and video calls."
         }
       ],
       "./plugins/withAgora.js",
@@ -85,8 +94,8 @@
         "backgroundColor": "#000000"
       },
       "edgeToEdgeEnabled": false,
-      "package": "com.talkmingo.app",
-      "versionCode": 4,
+      "package": "com.tuktuk.app",
+      "versionCode": 1,
       "googleServicesFile": "./google-services.json",
       "permissions": [
         "android.permission.CAMERA",
@@ -109,10 +118,10 @@
               "appExtensions": [
                 {
                   "targetName": "OneSignalNotificationServiceExtension",
-                  "bundleIdentifier": "com.vixxk.mingo.OneSignalNotificationServiceExtension",
+                  "bundleIdentifier": "com.vixxk.tuktuk.OneSignalNotificationServiceExtension",
                   "entitlements": {
                     "com.apple.security.application-groups": [
-                      "group.com.vixxk.mingo.onesignal"
+                      "group.com.vixxk.tuktuk.onesignal"
                     ]
                   }
                 }
@@ -123,6 +132,6 @@
         "projectId": "50c7177e-a133-4798-b262-5297a51b5b87"
       }
     },
-    "owner": "talkmingo"
+    "owner": "tuktuk"
   }
 }

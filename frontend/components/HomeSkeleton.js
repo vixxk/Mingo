@@ -68,12 +68,12 @@ export default function HomeSkeleton() {
           <ShimmerBlock style={styles.adSlider} opacity={opacity} />
         </View>
 
-        {/* ── Mingo Mates title ── */}
+        {/* ── TukTuk Mates title ── */}
         <View style={styles.sectionHeaderRow}>
           <ShimmerBlock style={styles.sectionTitle} opacity={opacity} />
         </View>
 
-        {/* ── Mingo Mates carousel (Horizontal Cards) ── */}
+        {/* ── TukTuk Mates carousel (Horizontal Cards) ── */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
 
-  /* ═══ Mingo Mates carousel ═══ */
+  /* ═══ TukTuk Mates carousel ═══ */
   carouselContainer: {
     paddingHorizontal: wp(4),
     gap: wp(3),

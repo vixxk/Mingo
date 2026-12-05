@@ -311,7 +311,7 @@ export default function CallFeedbackScreen() {
         
         <View style={[styles.transitionContent, { paddingTop: insets.top + vs(120) }]}>
           <Image 
-            source={require('../../images/TalkMingo Splash Text.png')} 
+            source={require('../../images/tuktuk_horizontal.png')} 
             style={styles.headerLogoImage} 
             resizeMode="contain" 
           />

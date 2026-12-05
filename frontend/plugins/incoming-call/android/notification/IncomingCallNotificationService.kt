@@ -1,7 +1,7 @@
-package com.talkmingo.app.notification
+package com.tuktuk.app.notification
 
 import androidx.annotation.Keep
-import com.talkmingo.app.IncomingCallNotifications
+import com.tuktuk.app.IncomingCallNotifications
 import com.onesignal.notifications.INotificationReceivedEvent
 import com.onesignal.notifications.INotificationServiceExtension
 import org.json.JSONObject

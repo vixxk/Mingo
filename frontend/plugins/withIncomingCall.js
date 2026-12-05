@@ -8,10 +8,10 @@ const fs = require('fs');
 const path = require('path');
 
 // Native classes registered by this plugin
-const SERVICE_CLASS = 'com.talkmingo.app.notification.IncomingCallNotificationService';
+const SERVICE_CLASS = 'com.tuktuk.app.notification.IncomingCallNotificationService';
 const ACTIVITY_CLASS = '.IncomingCallActivity';
 const FG_SERVICE_CLASS = '.CallForegroundService';
-const MODULE_MARKER = 'add(com.talkmingo.app.IncomingCallPackage())';
+const MODULE_MARKER = 'add(com.tuktuk.app.IncomingCallPackage())';
 
 // Kotlin sources shipped with the plugin — copied into the Android project at
 // prebuild time so they survive `expo prebuild` regenerating the android/ dir.
@@ -146,7 +146,7 @@ const withIncomingCallStyles = (config) =>
 const withIncomingCallSources = (config) =>
   withDangerousMod(config, ['android', async (config) => {
     const platformRoot = config.modRequest.platformProjectRoot;
-    const javaDir = path.join(platformRoot, 'app', 'src', 'main', 'java', 'com', 'talkmingo', 'app');
+    const javaDir = path.join(platformRoot, 'app', 'src', 'main', 'java', 'com', 'tuktuk', 'app');
     const notifDir = path.join(javaDir, 'notification');
     const rawDir = path.join(platformRoot, 'app', 'src', 'main', 'res', 'raw');
 
@@ -171,13 +171,17 @@ const withIncomingCallSources = (config) =>
     }
 
     // Logo resource
-    let LOGO_SOURCE = path.join(__dirname, '..', 'images', 'TalkMingo Splash Text.png');
+    let LOGO_SOURCE = path.join(__dirname, '..', 'images', 'tuktuk_horizontal.png');
     if (!fs.existsSync(LOGO_SOURCE)) {
-      LOGO_SOURCE = path.join(__dirname, '..', 'images', 'Mingo Splash Text.png');
+      LOGO_SOURCE = path.join(__dirname, '..', 'images', 'tuktuk_logo.png');
+    }
+    if (!fs.existsSync(LOGO_SOURCE)) {
+      LOGO_SOURCE = path.join(__dirname, '..', 'images', 'TalkMingo Splash Text.png');
     }
     const drawableDir = path.join(platformRoot, 'app', 'src', 'main', 'res', 'drawable');
     if (!fs.existsSync(drawableDir)) fs.mkdirSync(drawableDir, { recursive: true });
     if (fs.existsSync(LOGO_SOURCE)) {
+      fs.copyFileSync(LOGO_SOURCE, path.join(drawableDir, 'tuktuk_logo.png'));
       fs.copyFileSync(LOGO_SOURCE, path.join(drawableDir, 'mingo_logo.png'));
     }
 

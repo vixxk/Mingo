@@ -27,7 +27,7 @@ export default function SplashTransition() {
     
     const timer = setTimeout(() => {
       router.replace('/login');
-    }, 3000);
+    }, 5000);
 
     return () => clearTimeout(timer);
   }, []);
@@ -41,7 +41,7 @@ export default function SplashTransition() {
       <StatusBar style="light" />
       <Animated.View style={[styles.content, { opacity: fadeAnim, transform: [{ scale: scaleAnim }] }]}>
           <Image 
-            source={require('../images/TalkMingo Splash Text.png')} 
+            source={require('../images/tuktuk_horizontal.png')} 
             style={{ width: SCREEN_WIDTH * 0.8, height: SCREEN_HEIGHT * 0.2 }} 
             resizeMode="contain" 
         />

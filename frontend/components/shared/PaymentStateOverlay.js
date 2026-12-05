@@ -15,7 +15,7 @@ import { ms, s, vs, wp, hp } from '../../utils/responsive';
 
 /**
  * Dedicated Payment Processing, Success, and Failure screens for coin purchase flow.
- * Follows TalkMingo Darkish Red theme matching Help & Support page.
+ * Follows TukTuk Darkish Red theme matching Help & Support page.
  * Uses percentage-based screen calculations (% wp/hp) for responsive UI consistency.
  */
 export default function PaymentStateOverlay({
@@ -126,7 +126,7 @@ export default function PaymentStateOverlay({
 
               {/* Balance Pill */}
               <View style={styles.balancePill}>
-                <Text style={styles.balancePillIcon}>🪙</Text>
+                <Image source={require('../../images/coin_icon.png')} style={styles.balancePillIcon} resizeMode="contain" />
                 <Text style={styles.balancePillLabel}>New Balance</Text>
                 <Text style={styles.balancePillValue}>{newBalance.toLocaleString()} Coins</Text>
               </View>
@@ -169,7 +169,7 @@ export default function PaymentStateOverlay({
               <Text style={styles.failedTitle}>Payment Failed</Text>
               <Text style={styles.failedSubtitle}>
                 {errorMessage ||
-                  'Incase any amount was deducted, please contact\nsupport@talkmingo.com'}
+                  'Incase any amount was deducted, please contact\nsupport@tuktuk.com'}
               </Text>
 
               {/* Action Buttons */}
@@ -341,7 +341,8 @@ const styles = StyleSheet.create({
     gap: wp(2),
   },
   balancePillIcon: {
-    fontSize: ms(16),
+    width: ms(18),
+    height: ms(18),
   },
   balancePillLabel: {
     fontSize: ms(13, 0.3),

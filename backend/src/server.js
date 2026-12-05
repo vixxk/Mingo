@@ -67,7 +67,7 @@ const startServer = async () => {
     console.log(`
   ╔══════════════════════════════════════════╗
   ║                                          ║
-  ║        🎧  MINGO API SERVER  🎧          ║
+  ║        🎧  TUKTUK API SERVER 🎧          ║
   ║                                          ║
   ║   Environment : ${config.nodeEnv.padEnd(22)}║
   ║   Port        : ${String(PORT).padEnd(22)}║

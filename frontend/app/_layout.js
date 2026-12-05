@@ -96,7 +96,7 @@ function RootLayout() {
           if (!alreadyDismissed) {
             Alert.alert(
               'Display Over Other Apps Permission Required',
-              'To keep calls active and allow background audio and video sharing when using other apps, TalkMingo requires the "Display over other apps" permission.',
+              'To keep calls active and allow background audio and video sharing when using other apps, TukTuk requires the "Display over other apps" permission.',
               [
                 {
                   text: 'Cancel',

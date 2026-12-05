@@ -625,7 +625,7 @@ export default function HomeScreen() {
           return 0;
         });
 
-        // Mingo Mates / Best Choice logic:
+        // TukTuk Mates / Best Choice logic:
         // Priority given to online listeners. If total online listeners < 5, fill remainder with offline listeners (disabled card UI).
         const onlineBestChoice = mappedListeners.filter(l => l.bestChoice && l.isLive);
         const otherOnline = mappedListeners
@@ -728,7 +728,7 @@ export default function HomeScreen() {
   useEffect(() => {
     const checkFirstSignup = async () => {
       try {
-        // The Mingo "I Agree" popup is rendered by the root layout right after
+        // The TukTuk "I Agree" popup is rendered by the root layout right after
         // login — defer every offer popup until the user has agreed so the
         // offers never stack underneath it.
         const pendingWelcome = await AsyncStorage.getItem('pendingWelcomePopup');
@@ -952,7 +952,7 @@ export default function HomeScreen() {
     router.push({ pathname: '/listener-profile/[id]', params: { id } });
   };
 
-  const renderMingoMatesItem = useCallback(({ item }) => (
+  const renderTukTukMatesItem = useCallback(({ item }) => (
     <View style={{ marginRight: wp(3) }}>
       <PeopleCard 
         item={item} 
@@ -986,7 +986,7 @@ export default function HomeScreen() {
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <Image
-            source={require('../../images/TalkMingo Splash Text.png')}
+            source={require('../../images/tuktuk_horizontal.png')}
             style={styles.logoImage}
             resizeMode="contain"
           />
@@ -1009,7 +1009,11 @@ export default function HomeScreen() {
             activeOpacity={0.7}
             onPress={() => router.push('/balance')}
           >
-            <Text style={styles.coinEmoji}>🪙</Text>
+            <Image
+              source={require('../../images/coin_icon.png')}
+              style={styles.coinIcon}
+              resizeMode="contain"
+            />
             <Text style={styles.coinCount}>{coinBalance}</Text>
           </TouchableOpacity>
           <TouchableOpacity 
@@ -1046,24 +1050,24 @@ export default function HomeScreen() {
       >
         <AdSlider ads={ads} intervalSec={sliderInterval} />
         {}
-        {/* Mingo Mates — rendered only when at least one best-choice listener
+        {/* TukTuk Mates — rendered only when at least one best-choice listener
             is online. Never shows offline cards, and hides entirely (header
             included) when none are online. */}
         {bestChoiceData.length > 0 && (
           <>
             <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>TalkMingo Mates</Text>
+              <Text style={styles.sectionTitle}>TukTuk Mates</Text>
             </View>
 
-            {/* Mingo Mates Horizontal Cards (Same size as People cards) */}
+            {/* TukTuk Mates Horizontal Cards (Same size as People cards) */}
             <FlatList
               ref={flatListRef}
               data={bestChoiceData}
-              renderItem={renderMingoMatesItem}
+              renderItem={renderTukTukMatesItem}
               keyExtractor={(item) => item.id}
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.mingoMatesCarouselContainer}
+              contentContainerStyle={styles.tuktukMatesCarouselContainer}
               decelerationRate="fast"
               scrollEventThrottle={16}
             />
@@ -1232,19 +1236,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#1A1A1A',
     borderRadius: wp(5),
-    paddingHorizontal: wp(2.5),
+    paddingHorizontal: wp(2.8),
     paddingVertical: hp(0.5),
-    gap: wp(1),
+    gap: wp(1.2),
     borderWidth: 1,
     borderColor: '#333',
   },
-  coinEmoji: {
-    fontSize: wp(3.5),
+  coinIcon: {
+    width: wp(4.2),
+    height: wp(4.2),
   },
   coinCount: {
     fontSize: wp(3.2),
     color: '#fff',
     fontFamily: 'Inter_700Bold',
+    includeFontPadding: false,
   },
   timerCapsule: {
     flexDirection: 'row',
@@ -1604,7 +1610,7 @@ const styles = StyleSheet.create({
     marginTop: hp(0.8),
     marginBottom: hp(0.8),
   },
-  mingoMatesCarouselContainer: {
+  tuktukMatesCarouselContainer: {
     paddingHorizontal: wp(4),
     paddingBottom: hp(0.8),
   },
