@@ -1,4 +1,4 @@
-package com.tuktuk.app
+package com.tuktuk.mobile
 
 import android.app.Activity
 import android.app.PendingIntent

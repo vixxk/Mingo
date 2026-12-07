@@ -1,7 +1,7 @@
-package com.tuktuk.app.notification
+package com.tuktuk.mobile.notification
 
 import androidx.annotation.Keep
-import com.tuktuk.app.IncomingCallNotifications
+import com.tuktuk.mobile.IncomingCallNotifications
 import com.onesignal.notifications.INotificationReceivedEvent
 import com.onesignal.notifications.INotificationServiceExtension
 import org.json.JSONObject

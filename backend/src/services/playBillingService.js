@@ -34,7 +34,7 @@ class PlayBillingService {
    * @returns {Promise<object>} The purchase details from Google API
    */
   static async verifyProductPurchase(productId, purchaseToken) {
-    const packageName = process.env.GOOGLE_PLAY_PACKAGE_NAME || 'com.tuktuk.app';
+    const packageName = process.env.GOOGLE_PLAY_PACKAGE_NAME || 'com.tuktuk.mobile';
     const playDeveloperApi = this.getPublisherClient();
 
     try {

@@ -94,7 +94,7 @@
         "backgroundColor": "#000000"
       },
       "edgeToEdgeEnabled": false,
-      "package": "com.tuktuk.app",
+      "package": "com.tuktuk.mobile",
       "versionCode": 1,
       "googleServicesFile": "./google-services.json",
       "permissions": [
@@ -110,7 +110,11 @@
       ]
     },
     "extra": {
-      "router": {},
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
       "eas": {
         "build": {
           "experimental": {
@@ -129,9 +133,9 @@
             }
           }
         },
-        "projectId": "50c7177e-a133-4798-b262-5297a51b5b87"
+        "projectId": "0c947714-f505-438b-a339-78e58283ba34"
       }
     },
-    "owner": "tuktuk"
+    "owner": "vixxk"
   }
 }

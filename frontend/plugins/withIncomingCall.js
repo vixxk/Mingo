@@ -8,10 +8,15 @@ const fs = require('fs');
 const path = require('path');
 
 // Native classes registered by this plugin
-const SERVICE_CLASS = 'com.tuktuk.app.notification.IncomingCallNotificationService';
+const DEFAULT_ANDROID_PACKAGE = 'com.tuktuk.mobile';
 const ACTIVITY_CLASS = '.IncomingCallActivity';
 const FG_SERVICE_CLASS = '.CallForegroundService';
-const MODULE_MARKER = 'add(com.tuktuk.app.IncomingCallPackage())';
+
+const getAndroidPackage = (config) => config.android?.package || DEFAULT_ANDROID_PACKAGE;
+const getServiceClass = (config) =>
+  `${getAndroidPackage(config)}.notification.IncomingCallNotificationService`;
+const getModuleMarker = (config) =>
+  `add(${getAndroidPackage(config)}.IncomingCallPackage())`;
 
 // Kotlin sources shipped with the plugin — copied into the Android project at
 // prebuild time so they survive `expo prebuild` regenerating the android/ dir.
@@ -54,13 +59,18 @@ const withIncomingCallManifest = (config) =>
     if (!app) return config;
 
     // ── OneSignal Notification Service Extension registration ────
+    const serviceClass = getServiceClass(config);
     if (!Array.isArray(app['meta-data'])) app['meta-data'] = [];
-    const existingMeta = app['meta-data'].map((m) => m.$ && m.$['android:name']);
-    if (!existingMeta.includes('com.onesignal.NotificationServiceExtension')) {
+    const existingServiceMeta = app['meta-data'].find(
+      (m) => m.$ && m.$['android:name'] === 'com.onesignal.NotificationServiceExtension'
+    );
+    if (existingServiceMeta) {
+      existingServiceMeta.$['android:value'] = serviceClass;
+    } else {
       app['meta-data'].push({
         $: {
           'android:name': 'com.onesignal.NotificationServiceExtension',
-          'android:value': SERVICE_CLASS,
+          'android:value': serviceClass,
         },
       });
     }
@@ -103,18 +113,25 @@ const withIncomingCallManifest = (config) =>
 
 const withIncomingCallMainApplication = (config) =>
   withMainApplication(config, (config) => {
+    const moduleMarker = getModuleMarker(config);
     let contents = config.modResults.contents;
-    if (contents.includes(MODULE_MARKER)) return config;
+    if (contents.includes(moduleMarker)) return config;
 
-    const anchor = '// add(MyReactNativePackage())';
-    if (contents.includes(anchor)) {
-      contents = contents.replace(anchor, `${anchor}\n              ${MODULE_MARKER}`);
+    // Replace any previously registered IncomingCallPackage with the current package
+    const existingPackageRegex = /add\([^)]*\.IncomingCallPackage\(\)\)/;
+    if (existingPackageRegex.test(contents)) {
+      contents = contents.replace(existingPackageRegex, moduleMarker);
     } else {
-      // Fallback: register right inside the packages apply block
-      contents = contents.replace(
-        'PackageList(this).packages.apply {',
-        `PackageList(this).packages.apply {\n              ${MODULE_MARKER}`
-      );
+      const anchor = '// add(MyReactNativePackage())';
+      if (contents.includes(anchor)) {
+        contents = contents.replace(anchor, `${anchor}\n              ${moduleMarker}`);
+      } else {
+        // Fallback: register right inside the packages apply block
+        contents = contents.replace(
+          'PackageList(this).packages.apply {',
+          `PackageList(this).packages.apply {\n              ${moduleMarker}`
+        );
+      }
     }
     config.modResults.contents = contents;
     return config;
@@ -146,7 +163,8 @@ const withIncomingCallStyles = (config) =>
 const withIncomingCallSources = (config) =>
   withDangerousMod(config, ['android', async (config) => {
     const platformRoot = config.modRequest.platformProjectRoot;
-    const javaDir = path.join(platformRoot, 'app', 'src', 'main', 'java', 'com', 'tuktuk', 'app');
+    const androidPackage = getAndroidPackage(config);
+    const javaDir = path.join(platformRoot, 'app', 'src', 'main', 'java', ...androidPackage.split('.'));
     const notifDir = path.join(javaDir, 'notification');
     const rawDir = path.join(platformRoot, 'app', 'src', 'main', 'res', 'raw');
 

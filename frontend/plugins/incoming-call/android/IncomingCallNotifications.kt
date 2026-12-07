@@ -1,4 +1,4 @@
-package com.tuktuk.app
+package com.tuktuk.mobile
 
 import android.app.Notification
 import android.app.NotificationChannel
