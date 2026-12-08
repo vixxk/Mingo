@@ -92,7 +92,7 @@ export default function WelcomePopup({ visible, onAgree, onClose }) {
 
                 <Text style={styles.termsText}>
                   By continuing, you confirm that you are 18 years or older and agree to our{' '}
-                  <Text style={styles.termsLink} onPress={() => Linking.openURL('https://www.tuktuk.com/terms')}>
+                  <Text style={styles.termsLink} onPress={() => Linking.openURL('https://api.talkmingo.com/terms')}>
                     Terms & Conditions
                   </Text>{' '}
                   and{' '}
@@ -176,10 +176,10 @@ export default function WelcomePopup({ visible, onAgree, onClose }) {
 
                 <Text style={styles.termsTextStep2}>
                   By using TukTuk, you're agreeing to adhere to our values as well as our{' '}
-                  <Text style={styles.termsLink} onPress={() => Linking.openURL('https://www.tuktuk.com/terms')}>
+                  <Text style={styles.termsLink} onPress={() => Linking.openURL('https://api.talkmingo.com/terms')}>
                     Terms & Conditions
                   </Text>,{' '}
-                  <Text style={styles.termsLink} onPress={() => Linking.openURL('https://www.tuktuk.com/privacy-policy')}>
+                  <Text style={styles.termsLink} onPress={() => Linking.openURL('https://api.talkmingo.com/privacy-policy')}>
                     Privacy Policy
                   </Text>{' '}
                   and{' '}

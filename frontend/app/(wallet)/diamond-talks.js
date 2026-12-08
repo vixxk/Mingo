@@ -215,11 +215,11 @@ export default function DiamondToTalksScreen() {
         </Text>
 
         <View style={styles.linksContainer}>
-          <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.tuktuk.com/terms')}>
+          <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://api.talkmingo.com/terms')}>
             <Text style={styles.policyLink}>Terms</Text>
           </TouchableOpacity>
           <Text style={styles.policyDivider}>|</Text>
-          <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.tuktuk.com/privacy-policy')}>
+          <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://api.talkmingo.com/privacy-policy')}>
             <Text style={styles.policyLink}>Privacy</Text>
           </TouchableOpacity>
           <Text style={styles.policyDivider}>|</Text>

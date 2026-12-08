@@ -143,8 +143,8 @@ export default function DeleteAccountPopup({ visible, onClose, onConfirm, isDele
 
                 <Text style={st.infoFooter}>
                   For more information, please refer to our{'\n'}
-                  <Text style={st.linkText} onPress={() => Linking.openURL('https://www.tuktuk.com/privacy-policy')}>Privacy Policy</Text> and{' '}
-                  <Text style={st.linkText} onPress={() => Linking.openURL('https://www.tuktuk.com/terms')}>Terms of Service</Text>
+                  <Text style={st.linkText} onPress={() => Linking.openURL('https://api.talkmingo.com/privacy-policy')}>Privacy Policy</Text> and{' '}
+                  <Text style={st.linkText} onPress={() => Linking.openURL('https://api.talkmingo.com/terms')}>Terms of Service</Text>
                 </Text>
               </View>
 

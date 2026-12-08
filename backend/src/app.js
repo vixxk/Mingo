@@ -32,9 +32,17 @@ app.use((req, res, next) => {
   next();
 });
 
-// Account Deletion Web Page (Served directly via backend URL)
+// Account Deletion & Legal Web Pages (Served directly via backend URL)
 app.get('/delete-account', (req, res) => {
   res.sendFile(path.join(__dirname, 'views', 'delete-account.html'));
+});
+
+app.get(['/privacy-policy', '/api/privacy-policy'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'views', 'privacy-policy.html'));
+});
+
+app.get(['/terms', '/api/terms'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'views', 'terms.html'));
 });
 
 app.use('/api', routes);

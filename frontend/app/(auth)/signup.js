@@ -818,9 +818,9 @@ export default function SignupScreen() {
               {}
               <View style={styles.footer}>
                 <Text style={styles.footerText}>By clicking, I Accept the </Text>
-                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.tuktuk.com/terms')}><Text style={styles.footerLink}>Terms & Conditions</Text></TouchableOpacity>
+                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://api.talkmingo.com/terms')}><Text style={styles.footerLink}>Terms & Conditions</Text></TouchableOpacity>
                 <Text style={styles.footerText}>, </Text>
-                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.tuktuk.com/privacy-policy')}><Text style={styles.footerLink}>Privacy Policy</Text></TouchableOpacity>
+                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://api.talkmingo.com/privacy-policy')}><Text style={styles.footerLink}>Privacy Policy</Text></TouchableOpacity>
                 <Text style={styles.footerText}> & </Text>
                 <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.tuktuk.com/community-guidelines')}><Text style={styles.footerLink}>Community Guidelines</Text></TouchableOpacity>
               </View>

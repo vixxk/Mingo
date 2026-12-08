@@ -160,9 +160,9 @@ export default function ListenerProfileScreen() {
     if (item.action === 'issue') {
       setShowIssuePopup(true);
     } else if (item.action === 'privacy') {
-      Linking.openURL('https://www.tuktuk.com/privacy-policy');
+      Linking.openURL('https://api.talkmingo.com/privacy-policy');
     } else if (item.action === 'terms') {
-      Linking.openURL('https://www.tuktuk.com/terms');
+      Linking.openURL('https://api.talkmingo.com/terms');
     } else if (item.action === 'guidelines') {
       Linking.openURL('https://www.tuktuk.com/community-guidelines');
     } else if (item.action === 'safety') {
