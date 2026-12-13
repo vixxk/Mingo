@@ -1,4 +1,5 @@
-package com.tuktuk.mobile
+package com.talkmingo.app
+// TukTuk: package com.tuktuk.mobile
 
 import android.app.Activity
 import android.app.PendingIntent
@@ -221,7 +222,8 @@ class IncomingCallActivity : Activity() {
      */
     private fun silenceChannelNotification(payload: JSONObject) {
         try {
-            val callerName = payload.optString("callerName", "TukTuk")
+            val callerName = payload.optString("callerName", "TalkMingo")
+            // TukTuk: val callerName = payload.optString("callerName", "TukTuk")
             val callType = payload.optString("callType", "audio")
             val title = "Incoming ${if (callType == "video") "Video" else "Audio"} Call"
 
@@ -253,7 +255,8 @@ class IncomingCallActivity : Activity() {
     // ── UI ───────────────────────────────────────────────────────
 
     private fun buildUi(payload: JSONObject): View {
-        val callerName = payload.optString("callerName", "TukTuk User")
+        val callerName = payload.optString("callerName", "TalkMingo User")
+        // TukTuk: val callerName = payload.optString("callerName", "TukTuk User")
         val callType = payload.optString("callType", "audio")
         val isVideo = callType == "video"
         val dp = resources.displayMetrics.density
@@ -268,13 +271,13 @@ class IncomingCallActivity : Activity() {
             )
         }
 
-        // 1. Top Bar Header - TukTuk Logo Image (Top Left)
+        // 1. Top Bar Header - TalkMingo Logo Image (Top Left) (TukTuk: tuktuk_logo)
         val logoImage = android.widget.ImageView(this).apply {
             scaleType = android.widget.ImageView.ScaleType.FIT_START
             try {
-                var resId = resources.getIdentifier("tuktuk_logo", "drawable", packageName)
+                var resId = resources.getIdentifier("mingo_logo", "drawable", packageName)
                 if (resId == 0) {
-                    resId = resources.getIdentifier("mingo_logo", "drawable", packageName)
+                    resId = resources.getIdentifier("tuktuk_logo", "drawable", packageName)
                 }
                 if (resId != 0) {
                     setImageResource(resId)

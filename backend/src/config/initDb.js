@@ -1,14 +1,20 @@
 const { connectDB, mongoose } = require('./database');
+const BRAND = require('./brand');
 
 
 require('../models/userModel');
 require('../models/listenerModel');
 require('../models/sessionModel');
 require('../models/ratingModel');
+require('../models/transactionModel');
+require('../models/GooglePlayPurchase');
+require('../models/BillingEvent');
+require('../models/SystemSettings');
 
 async function initDatabase() {
   try {
-    console.log('🚀 Initializing TukTuk database...');
+    console.log(`🚀 Initializing ${BRAND.name} database...`);
+    // TukTuk: console.log('🚀 Initializing TukTuk database...');
     await connectDB();
 
     

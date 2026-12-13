@@ -9,7 +9,7 @@ const transactionSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ['purchase', 'call_debit', 'call_credit', 'signup_bonus', 'refund', 'gift_send', 'gift_receive', 'DEBIT', 'CREDIT', 'debit', 'credit'],
+      enum: ['purchase', 'call_debit', 'call_credit', 'signup_bonus', 'refund', 'refund_adjustment', 'gift_send', 'gift_receive', 'DEBIT', 'CREDIT', 'debit', 'credit'],
       required: true,
     },
     amount: {
@@ -58,5 +58,15 @@ transactionSchema.pre('validate', function () {
 transactionSchema.index({ userId: 1 });
 transactionSchema.index({ type: 1 });
 transactionSchema.index({ createdAt: -1 });
+transactionSchema.index(
+  { 'metadata.purchaseToken': 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      type: 'purchase',
+      'metadata.purchaseToken': { $type: 'string' },
+    },
+  }
+);
 
 module.exports = mongoose.model('Transaction', transactionSchema);

@@ -18,6 +18,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ms, wp, hp } from '../../utils/responsive';
 import { getAvatarUrl } from '../../utils/avatars';
 import { socketService } from '../../utils/socket';
+import { BRAND } from '../../utils/brand';
 
 // Animated soundwave bars that pulse like a heartbeat monitor
 function SoundWaveBars({ color = '#EF4444', side = 'left' }) {
@@ -340,7 +341,8 @@ export default function FindingListenerScreen() {
       {/* Branded header */}
       <Animated.View style={[styles.header, { paddingTop: insets.top + hp(1), opacity: fadeAnim }]}>
         <Image
-          source={require('../../images/tuktuk_horizontal.png')}
+          source={BRAND.splashLogo}
+          // TukTuk: source={require('../../images/tuktuk_horizontal.png')}
           style={styles.logo}
           resizeMode="contain"
         />

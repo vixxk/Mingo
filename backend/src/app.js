@@ -4,6 +4,7 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 const path = require('path');
 const routes = require('./routes');
+const BRAND = require('./config/brand');
 console.log('DEBUG: Routes mounted: ', routes.stack.map(r => r.route ? r.route.path : r.name));
 const { errorHandler, notFoundHandler } = require('./middlewares/errorHandler');
 
@@ -28,7 +29,8 @@ if (process.env.NODE_ENV !== 'test') {
 
 
 app.use((req, res, next) => {
-  res.setHeader('X-Powered-By', 'TukTuk API');
+  res.setHeader('X-Powered-By', BRAND.apiName);
+  // TukTuk: res.setHeader('X-Powered-By', 'TukTuk API');
   next();
 });
 
@@ -50,7 +52,8 @@ app.use('/api', routes);
 
 app.get('/', (req, res) => {
   res.json({
-    name: 'TukTuk API',
+    name: BRAND.apiName,
+    // TukTuk: name: 'TukTuk API',
     version: '1.0.0',
     description: 'Connect with listeners via audio/video calls',
     docs: '/api/health',

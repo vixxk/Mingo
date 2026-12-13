@@ -8,6 +8,7 @@ import { Skeleton } from '../components/admin/Skeleton'
 import {
   MessageBubble, insertDateLabels, formatDate, formatSessionTime, formatSessionRange, ConversationSessionFooter, EmptyMessages,
 } from '../components/admin/ChatMessage'
+import { BRAND } from '../config/brand'
 
 export default function ChatLogDetail() {
   const navigate = useNavigate()
@@ -50,7 +51,7 @@ export default function ChatLogDetail() {
   }
 
   const getSenderInfo = (item) => {
-    if (item.isAdminMessage) return { name: 'TukTuk Support', support: true }
+    if (item.isAdminMessage) return { name: BRAND.supportName, support: true } // TukTuk: 'TukTuk Support'
     const senderId = item.sender?.id
     const match = (conversation?.participants || []).find(p => String(p.id) === String(senderId))
     const base = import.meta.env.VITE_CDN_URL || 'https://starpix-media-production.s3.ap-south-1.amazonaws.com'
@@ -160,7 +161,8 @@ export default function ChatLogDetail() {
                 fontSize: 14, fontWeight: 700, color: conversation.isAdminConversation ? '#FBBF24' : '#fff',
                 overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
               }}>
-                {conversation.isAdminConversation ? 'TukTuk Support' : (conversation.otherParticipant?.name || 'Unknown')}
+                {conversation.isAdminConversation ? BRAND.supportName : (conversation.otherParticipant?.name || 'Unknown')}
+                {/* TukTuk: conversation.isAdminConversation ? 'TukTuk Support' : ... */}
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                 {conversation.messageCount} messages · {status.label}

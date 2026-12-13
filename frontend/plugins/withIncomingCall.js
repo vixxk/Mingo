@@ -8,7 +8,8 @@ const fs = require('fs');
 const path = require('path');
 
 // Native classes registered by this plugin
-const DEFAULT_ANDROID_PACKAGE = 'com.tuktuk.mobile';
+const DEFAULT_ANDROID_PACKAGE = 'com.talkmingo.app';
+// TukTuk package: const DEFAULT_ANDROID_PACKAGE = 'com.tuktuk.mobile';
 const ACTIVITY_CLASS = '.IncomingCallActivity';
 const FG_SERVICE_CLASS = '.CallForegroundService';
 
@@ -171,16 +172,23 @@ const withIncomingCallSources = (config) =>
     fs.mkdirSync(notifDir, { recursive: true });
     fs.mkdirSync(rawDir, { recursive: true });
 
-    // Kotlin sources
+    // Kotlin sources (rewrite package declaration dynamically so switching android.package in app.json works seamlessly)
+    const rewriteKotlinPackage = (content) =>
+      content
+        .replace(/^package\s+[a-zA-Z0-9_.]+(\.notification)?/m, (_, sub) => `package ${androidPackage}${sub || ''}`)
+        .replace(/^import\s+[a-zA-Z0-9_.]+\.IncomingCallNotifications/m, `import ${androidPackage}.IncomingCallNotifications`);
+
     for (const file of KOTLIN_FILES) {
       const src = path.join(KOTLIN_SOURCE_DIR, file);
       if (fs.existsSync(src)) {
-        fs.copyFileSync(src, path.join(javaDir, file));
+        const content = rewriteKotlinPackage(fs.readFileSync(src, 'utf8'));
+        fs.writeFileSync(path.join(javaDir, file), content, 'utf8');
       }
     }
     const serviceSrc = path.join(KOTLIN_SOURCE_DIR, 'notification', 'IncomingCallNotificationService.kt');
     if (fs.existsSync(serviceSrc)) {
-      fs.copyFileSync(serviceSrc, path.join(notifDir, 'IncomingCallNotificationService.kt'));
+      const content = rewriteKotlinPackage(fs.readFileSync(serviceSrc, 'utf8'));
+      fs.writeFileSync(path.join(notifDir, 'IncomingCallNotificationService.kt'), content, 'utf8');
     }
 
     // Ringtone resource
@@ -188,19 +196,28 @@ const withIncomingCallSources = (config) =>
       fs.copyFileSync(RINGTONE_SOURCE, path.join(rawDir, 'incoming_ringtone.wav'));
     }
 
-    // Logo resource
-    let LOGO_SOURCE = path.join(__dirname, '..', 'images', 'tuktuk_horizontal.png');
+    // Logo resource — TalkMingo active; TukTuk fallback commented/preserved
+    const isTukTuk = androidPackage.includes('tuktuk');
+    let LOGO_SOURCE = isTukTuk
+      ? path.join(__dirname, '..', 'images', 'tuktuk_horizontal.png')
+      : path.join(__dirname, '..', 'images', 'TalkMingo Splash Text.png');
     if (!fs.existsSync(LOGO_SOURCE)) {
-      LOGO_SOURCE = path.join(__dirname, '..', 'images', 'tuktuk_logo.png');
+      LOGO_SOURCE = path.join(__dirname, '..', 'images', 'Mingo Splash Text.png');
     }
-    if (!fs.existsSync(LOGO_SOURCE)) {
-      LOGO_SOURCE = path.join(__dirname, '..', 'images', 'TalkMingo Splash Text.png');
-    }
+    // TukTuk logo sources preserved:
+    // path.join(__dirname, '..', 'images', 'tuktuk_horizontal.png')
+    // path.join(__dirname, '..', 'images', 'tuktuk_logo.png')
     const drawableDir = path.join(platformRoot, 'app', 'src', 'main', 'res', 'drawable');
     if (!fs.existsSync(drawableDir)) fs.mkdirSync(drawableDir, { recursive: true });
     if (fs.existsSync(LOGO_SOURCE)) {
-      fs.copyFileSync(LOGO_SOURCE, path.join(drawableDir, 'tuktuk_logo.png'));
       fs.copyFileSync(LOGO_SOURCE, path.join(drawableDir, 'mingo_logo.png'));
+      // Preserve TukTuk drawable copy when TukTuk logo exists
+      const tuktukLogoSrc = path.join(__dirname, '..', 'images', 'tuktuk_horizontal.png');
+      if (fs.existsSync(tuktukLogoSrc)) {
+        fs.copyFileSync(tuktukLogoSrc, path.join(drawableDir, 'tuktuk_logo.png'));
+      } else {
+        fs.copyFileSync(LOGO_SOURCE, path.join(drawableDir, 'tuktuk_logo.png'));
+      }
     }
 
     return config;

@@ -1,6 +1,7 @@
-# TukTuk Backend EC2 Deployment Guide
+# TalkMingo Backend EC2 Deployment Guide
+<!-- TukTuk: # TukTuk Backend EC2 Deployment Guide -->
 
-This guide details the steps to deploy the **TukTuk Node.js Backend** on an **AWS EC2** instance (Ubuntu 22.04 LTS) using **PM2** for process management, **Nginx** as a reverse proxy with WebSocket support (for Socket.io), and securing it with an **sslip.io** wildcard domain and **Let's Encrypt (Certbot)** SSL.
+This guide details the steps to deploy the **TalkMingo Node.js Backend** (TukTuk: **TukTuk Node.js Backend**) on an **AWS EC2** instance (Ubuntu 22.04 LTS) using **PM2** for process management, **Nginx** as a reverse proxy with WebSocket support (for Socket.io), and securing it with an **sslip.io** wildcard domain and **Let's Encrypt (Certbot)** SSL.
 
 ---
 
@@ -38,7 +39,7 @@ npm -v
 ```
 
 ### Install Redis
-Redis is required by the TukTuk backend. Install and run it locally:
+Redis is required by the TalkMingo backend (TukTuk: TukTuk backend). Install and run it locally:
 ```bash
 sudo apt install redis-server -y
 
@@ -49,7 +50,8 @@ sudo systemctl enable redis-server
 
 ---
 
-## 3. Clone and Setup the TukTuk Backend
+## 3. Clone and Setup the TalkMingo Backend
+<!-- TukTuk: ## 3. Clone and Setup the TukTuk Backend -->
 
 1. **Clone the Repository:**
    ```bash

@@ -374,6 +374,13 @@ export const walletAPI = {
     return apiRequest('/wallet/packages');
   },
 
+  verifyGooglePlayPurchase: async ({ productId, packageId, purchaseToken }) => {
+    return apiRequest('/wallet/google-play/verify', {
+      method: 'POST',
+      body: JSON.stringify({ productId, packageId, purchaseToken }),
+    });
+  },
+
   purchaseCoins: async (payload) => {
     const bodyData = typeof payload === 'string' ? { packageId: payload } : payload;
     return apiRequest('/wallet/purchase', {

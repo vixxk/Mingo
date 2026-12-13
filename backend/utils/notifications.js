@@ -1,6 +1,7 @@
 const admin = require('firebase-admin');
 const axios = require('axios');
 require('dotenv').config();
+const BRAND = require('../src/config/brand');
 
 // Safely parse Firebase Private Key by stripping double quotes/carriage returns/backslashes
 let firebasePrivateKey = process.env.FIREBASE_PRIVATE_KEY;
@@ -355,7 +356,8 @@ const sendNotificationToOneSignalByUserIds = async (userIds, title, body, data =
         app_id: appId,
         include_external_user_ids: cleanIds,
         channel_for_external_user_ids: 'push',
-        headings: { en: title || 'TukTuk' },
+        headings: { en: title || BRAND.name },
+        // TukTuk: headings: { en: title || 'TukTuk' },
         contents: { en: body || 'Notification' },
         data,
         ios_badgeType: 'Increase',

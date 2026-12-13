@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "TukTuk",
-    "slug": "tuktuk",
-    "scheme": "tuktuk",
+    "name": "TalkMingo",
+    "slug": "frontend",
+    "scheme": "talkmingo",
     "version": "1.0.0",
     "runtimeVersion": {
       "policy": "appVersion"
@@ -18,7 +18,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.vixxk.tuktuk",
+      "bundleIdentifier": "com.vixxk.mingo",
       "googleServicesFile": "./GoogleService-Info.plist"
     },
     "plugins": [
@@ -74,13 +74,14 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow TukTuk to access your camera for video calls.",
-          "microphonePermission": "Allow TukTuk to access your microphone for audio and video calls."
+          "cameraPermission": "Allow TalkMingo to access your camera for video calls.",
+          "microphonePermission": "Allow TalkMingo to access your microphone for audio and video calls."
         }
       ],
       "./plugins/withAgora.js",
       "./plugins/withIncomingCall.js",
       "expo-video",
+      "react-native-iap",
       [
         "onesignal-expo-plugin",
         {
@@ -94,10 +95,11 @@
         "backgroundColor": "#000000"
       },
       "edgeToEdgeEnabled": false,
-      "package": "com.tuktuk.mobile",
-      "versionCode": 1,
+      "package": "com.talkmingo.app",
+      "versionCode": 5,
       "googleServicesFile": "./google-services.json",
       "permissions": [
+        "com.android.vending.BILLING",
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
         "android.permission.INTERNET",
@@ -122,10 +124,10 @@
               "appExtensions": [
                 {
                   "targetName": "OneSignalNotificationServiceExtension",
-                  "bundleIdentifier": "com.vixxk.tuktuk.OneSignalNotificationServiceExtension",
+                  "bundleIdentifier": "com.vixxk.mingo.OneSignalNotificationServiceExtension",
                   "entitlements": {
                     "com.apple.security.application-groups": [
-                      "group.com.vixxk.tuktuk.onesignal"
+                      "group.com.vixxk.mingo.onesignal"
                     ]
                   }
                 }
@@ -133,9 +135,9 @@
             }
           }
         },
-        "projectId": "0c947714-f505-438b-a339-78e58283ba34"
+        "projectId": "f29dec6d-a4b3-46f3-bb1a-61b9008d869e"
       }
     },
-    "owner": "vixxk"
+    "owner": "sampletestingwork"
   }
 }

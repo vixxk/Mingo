@@ -15,6 +15,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import { ms, s, vs, wp, hp, SCREEN_HEIGHT, SCREEN_WIDTH } from '../../utils/responsive';
+import { BRAND } from '../../utils/brand';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -25,7 +26,8 @@ const FAQ_DATA = [
     id: '1',
     question: 'Why am I unable to connect with any listener?',
     answer:
-      'All available listeners may be busy or offline at the moment. Please check your internet connection, app permissions, and coin balance, then try again after a few minutes. If the issue continues, contact TukTuk Support.',
+      `All available listeners may be busy or offline at the moment. Please check your internet connection, app permissions, and coin balance, then try again after a few minutes. If the issue continues, contact ${BRAND.supportName}.`,
+      // TukTuk: 'All available listeners may be busy or offline at the moment. Please check your internet connection, app permissions, and coin balance, then try again after a few minutes. If the issue continues, contact TukTuk Support.',
   },
   {
     id: '2',
@@ -37,7 +39,8 @@ const FAQ_DATA = [
     id: '3',
     question: 'Why are coins not added to my wallet even after recharge?',
     answer:
-      'Please wait a few minutes for the transaction to process. If coins still don\'t appear, contact support@tuktuk.com with your transaction ID.',
+      `Please wait a few minutes for the transaction to process. If coins still don't appear, contact ${BRAND.supportEmail} with your transaction ID.`,
+      // TukTuk: 'Please wait a few minutes for the transaction to process. If coins still don\'t appear, contact support@tuktuk.com with your transaction ID.',
   },
   {
     id: '4',

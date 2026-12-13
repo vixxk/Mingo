@@ -14,6 +14,7 @@ import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import ToastNotification from '../../components/shared/ToastNotification';
 import { ms, s, vs, SCREEN_WIDTH, SCREEN_HEIGHT } from '../../utils/responsive';
+import { BRAND } from '../../utils/brand';
 
 export default function VerificationFailedScreen() {
   const insets = useSafeAreaInsets();
@@ -60,7 +61,8 @@ export default function VerificationFailedScreen() {
   };
 
   const handleSupportEmailPress = () => {
-    Linking.openURL('mailto:support@tuktuk.com').catch(err => {
+    Linking.openURL(`mailto:${BRAND.supportEmail}`).catch(err => {
+      // TukTuk: Linking.openURL('mailto:support@tuktuk.com')
       console.log('Failed to open mail link:', err);
     });
   };
@@ -136,7 +138,8 @@ export default function VerificationFailedScreen() {
         <Text style={styles.supportText}>
           For any queries please contact{' '}
           <Text style={styles.supportEmail} onPress={handleSupportEmailPress}>
-            support@tuktuk.com
+            {BRAND.supportEmail}
+            {/* TukTuk: support@tuktuk.com */}
           </Text>
         </Text>
       </ScrollView>

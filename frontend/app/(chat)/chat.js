@@ -23,6 +23,7 @@ import StatusPopup from '../../components/shared/StatusPopup';
 import { getAvatarUrl } from '../../utils/avatars';
 import { analyzeMessage, containsPhoneNumber, maskPhoneNumbers, stripPhoneNumbers } from '../../utils/contactSafety';
 import { analyzeAbuse } from '../../utils/abusiveLanguage';
+import { BRAND } from '../../utils/brand';
 
 
 
@@ -206,7 +207,8 @@ const MessageBubble = ({ item }) => {
         >
           <View style={styles.adminBadgeRow}>
             <Ionicons name="shield-checkmark" size={12} color="#FBBF24" style={{ marginRight: wp(1) }} />
-            <Text style={styles.adminBadgeText}>TUKTUK SUPPORT</Text>
+            <Text style={styles.adminBadgeText}>{BRAND.supportUpper}</Text>
+            {/* TukTuk: <Text style={styles.adminBadgeText}>TUKTUK SUPPORT</Text> */}
           </View>
           <Text style={styles.adminBubbleText}>{item.text}</Text>
           <Text style={styles.adminTimeStamp}>

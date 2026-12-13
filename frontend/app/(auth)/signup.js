@@ -26,6 +26,7 @@ import * as Clipboard from 'expo-clipboard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ms, s, vs, hp, wp, SCREEN_HEIGHT, SCREEN_WIDTH, isSmallPhone } from '../../utils/responsive';
 import { authAPI } from '../../utils/api';
+import { BRAND } from '../../utils/brand';
 
 export default function SignupScreen() {
   const router = useRouter();
@@ -323,7 +324,8 @@ export default function SignupScreen() {
     } else {
       const age = calculateAgeFromDob(formattedDob);
       if (age === null || age < 18) {
-        newErrors.dob = 'You must be at least 18 years old to join TukTuk';
+        newErrors.dob = `You must be at least 18 years old to join ${BRAND.name}`;
+        // TukTuk: newErrors.dob = 'You must be at least 18 years old to join TukTuk';
       }
     }
 
@@ -483,7 +485,8 @@ export default function SignupScreen() {
                 </LinearGradient>
               </View>
               <Text style={styles.modalTitle}>Account Created!</Text>
-              <Text style={styles.modalText}>Welcome to TukTuk, {userName}!</Text>
+              <Text style={styles.modalText}>Welcome to {BRAND.name}, {userName}!</Text>
+              {/* TukTuk: <Text style={styles.modalText}>Welcome to TukTuk, {userName}!</Text> */}
               <TouchableOpacity 
                 activeOpacity={0.8}
                 onPress={async () => {
@@ -615,7 +618,8 @@ export default function SignupScreen() {
 
               <Text style={styles.header}>Create Account</Text>
               <Text style={styles.description}>
-                Join TukTuk and connect with listeners anytime, anywhere.
+                Join {BRAND.name} and connect with listeners anytime, anywhere.
+                {/* TukTuk: Join TukTuk and connect with listeners anytime, anywhere. */}
               </Text>
 
               {}
@@ -818,11 +822,12 @@ export default function SignupScreen() {
               {}
               <View style={styles.footer}>
                 <Text style={styles.footerText}>By clicking, I Accept the </Text>
-                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://api.talkmingo.com/terms')}><Text style={styles.footerLink}>Terms & Conditions</Text></TouchableOpacity>
+                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL(BRAND.termsUrl)}><Text style={styles.footerLink}>Terms & Conditions</Text></TouchableOpacity>
                 <Text style={styles.footerText}>, </Text>
-                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://api.talkmingo.com/privacy-policy')}><Text style={styles.footerLink}>Privacy Policy</Text></TouchableOpacity>
+                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL(BRAND.privacyUrl)}><Text style={styles.footerLink}>Privacy Policy</Text></TouchableOpacity>
                 <Text style={styles.footerText}> & </Text>
-                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.tuktuk.com/community-guidelines')}><Text style={styles.footerLink}>Community Guidelines</Text></TouchableOpacity>
+                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL(BRAND.guidelinesUrl)}><Text style={styles.footerLink}>Community Guidelines</Text></TouchableOpacity>
+                {/* TukTuk guidelines: Linking.openURL('https://www.tuktuk.com/community-guidelines') */}
               </View>
 
             </Animated.View>

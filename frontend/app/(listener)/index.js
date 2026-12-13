@@ -28,6 +28,7 @@ import { useFocusEffect, useRouter, useNavigation } from 'expo-router';
 import { useStatusSSE } from '../../utils/useStatusSSE';
 import StatusPopup from '../../components/shared/StatusPopup';
 import { incomingCallNative } from '../../utils/incomingCall';
+import { BRAND } from '../../utils/brand';
 
 
 const ConfirmationModal = ({ visible, isOnline, onConfirm, onCancel }) => {
@@ -445,7 +446,8 @@ export default function ListenerHomeScreen() {
               if (!hasOverlay) {
                 Alert.alert(
                   'Display Over Other Apps Required',
-                  'To display full-screen incoming call pages while using other apps, TukTuk requires the "Display over other apps" permission.',
+                  `To display full-screen incoming call pages while using other apps, ${BRAND.name} requires the "Display over other apps" permission.`,
+                  // TukTuk: 'To display full-screen incoming call pages while using other apps, TukTuk requires the "Display over other apps" permission.',
                   [
                     { text: 'Cancel', style: 'cancel' },
                     {
@@ -526,7 +528,7 @@ export default function ListenerHomeScreen() {
         <Animated.View style={[styles.skeletonBanner, { opacity: shimmerAnim }]} />
 
         <View style={styles.scrollContent}>
-          {/* TukTuk Mode Card Skeleton */}
+          {/* TalkMingo Mode Card Skeleton (TukTuk: TukTuk Mode Card Skeleton) */}
           <View style={styles.skeletonCard}>
             <Animated.View style={[styles.skeletonTitle, { opacity: shimmerAnim }]} />
             <View style={styles.skeletonToggleRow}>
@@ -599,7 +601,8 @@ export default function ListenerHomeScreen() {
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <Image 
-            source={require('../../images/tuktuk_horizontal.png')} 
+            source={BRAND.splashLogo} 
+            // TukTuk: source={require('../../images/tuktuk_horizontal.png')}
             style={styles.logoImage} 
             resizeMode="contain" 
           />
@@ -651,7 +654,8 @@ export default function ListenerHomeScreen() {
         {}
         <View style={[styles.card, isOnline && { opacity: 0.7 }]}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: vs(10) }}>
-            <Text style={[styles.cardTitle, { marginBottom: 0 }]}>TukTuk Mode</Text>
+            <Text style={[styles.cardTitle, { marginBottom: 0 }]}>{BRAND.modeTitle}</Text>
+            {/* TukTuk: <Text style={[styles.cardTitle, { marginBottom: 0 }]}>TukTuk Mode</Text> */}
             {isOnline && (
               <View style={{ backgroundColor: 'rgba(239, 68, 68, 0.1)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}>
                 <Text style={{ color: '#EF4444', fontSize: 10, fontWeight: 'bold' }}>OFFLINE TO EDIT</Text>

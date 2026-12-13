@@ -1,4 +1,5 @@
-package com.tuktuk.mobile
+package com.talkmingo.app
+// TukTuk: package com.tuktuk.mobile
 
 import android.app.Activity
 import android.content.Intent

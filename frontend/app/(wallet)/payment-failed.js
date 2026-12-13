@@ -10,6 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import { ms, s, vs, SCREEN_HEIGHT } from '../../utils/responsive';
+import { BRAND } from '../../utils/brand';
 
 export default function PaymentFailedScreen() {
   const insets = useSafeAreaInsets();
@@ -46,7 +47,8 @@ export default function PaymentFailedScreen() {
 
         <Text style={styles.subtitle}>
           Incase any amount was deducted, please{'\n'}contact{' '}
-          <Text style={styles.emailLink}>support@tuktuk.com</Text>
+          <Text style={styles.emailLink}>{BRAND.supportEmail}</Text>
+          {/* TukTuk: <Text style={styles.emailLink}>support@tuktuk.com</Text> */}
         </Text>
 
         <TouchableOpacity

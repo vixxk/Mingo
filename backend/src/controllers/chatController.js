@@ -2,6 +2,7 @@ const Conversation = require('../models/conversationModel');
 const Message = require('../models/messageModel');
 const User = require('../models/userModel');
 const ApiResponse = require('../utils/apiResponse');
+const BRAND = require('../config/brand');
 
 class ChatController {
   static async getConversations(req, res, next) {
@@ -70,7 +71,8 @@ class ChatController {
             id: conv._id,
             otherUserId: otherUser?._id?.toString(),
             sessionId: null,
-            name: isSupport ? 'TukTuk Support' : (otherUser?.name || otherUser?.username || 'Unknown'),
+            name: isSupport ? BRAND.supportName : (otherUser?.name || otherUser?.username || 'Unknown'),
+            // TukTuk: name: isSupport ? 'TukTuk Support' : ...
             gender: otherUser?.gender,
             avatarIndex: otherUser?.avatarIndex,
             image: otherUser?.profileImage,
@@ -175,7 +177,8 @@ class ChatController {
             id: conv._id,
             otherUserId: otherUser?._id?.toString(),
             sessionId: session._id,
-            name: isSupport ? 'TukTuk Support' : (otherUser?.name || otherUser?.username || 'Unknown'),
+            name: isSupport ? BRAND.supportName : (otherUser?.name || otherUser?.username || 'Unknown'),
+            // TukTuk: name: isSupport ? 'TukTuk Support' : ...
             gender: otherUser?.gender,
             avatarIndex: otherUser?.avatarIndex,
             image: otherUser?.profileImage,
@@ -199,7 +202,8 @@ class ChatController {
             id: conv._id,
             otherUserId: otherUser?._id?.toString(),
             sessionId: null,
-            name: isSupport ? 'TukTuk Support' : (otherUser?.name || otherUser?.username || 'Unknown'),
+            name: isSupport ? BRAND.supportName : (otherUser?.name || otherUser?.username || 'Unknown'),
+            // TukTuk: name: isSupport ? 'TukTuk Support' : ...
             gender: otherUser?.gender,
             avatarIndex: otherUser?.avatarIndex,
             image: otherUser?.profileImage,

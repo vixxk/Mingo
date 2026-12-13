@@ -28,6 +28,7 @@ import InsufficientBalancePopup from '../../components/shared/InsufficientBalanc
 import NotificationsPopup from '../../components/shared/NotificationsPopup';
 import AdSlider from '../../components/shared/AdSlider';
 import HomeSkeleton from '../../components/HomeSkeleton';
+import { BRAND } from '../../utils/brand';
 
 
 
@@ -625,7 +626,7 @@ export default function HomeScreen() {
           return 0;
         });
 
-        // TukTuk Mates / Best Choice logic:
+        // TalkMingo Mates / Best Choice logic (TukTuk: TukTuk Mates / Best Choice logic):
         // Priority given to online listeners. If total online listeners < 5, fill remainder with offline listeners (disabled card UI).
         const onlineBestChoice = mappedListeners.filter(l => l.bestChoice && l.isLive);
         const otherOnline = mappedListeners
@@ -728,7 +729,8 @@ export default function HomeScreen() {
   useEffect(() => {
     const checkFirstSignup = async () => {
       try {
-        // The TukTuk "I Agree" popup is rendered by the root layout right after
+        // The TalkMingo "I Agree" popup is rendered by the root layout right after
+        // (TukTuk: The TukTuk "I Agree" popup is rendered by the root layout right after)
         // login — defer every offer popup until the user has agreed so the
         // offers never stack underneath it.
         const pendingWelcome = await AsyncStorage.getItem('pendingWelcomePopup');
@@ -952,7 +954,8 @@ export default function HomeScreen() {
     router.push({ pathname: '/listener-profile/[id]', params: { id } });
   };
 
-  const renderTukTukMatesItem = useCallback(({ item }) => (
+  const renderMingoMatesItem = useCallback(({ item }) => (
+    // TukTuk alias kept for reference: renderTukTukMatesItem
     <View style={{ marginRight: wp(3) }}>
       <PeopleCard 
         item={item} 
@@ -986,7 +989,8 @@ export default function HomeScreen() {
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <Image
-            source={require('../../images/tuktuk_horizontal.png')}
+            source={BRAND.splashLogo}
+            // TukTuk: source={require('../../images/tuktuk_horizontal.png')}
             style={styles.logoImage}
             resizeMode="contain"
           />
@@ -1050,20 +1054,21 @@ export default function HomeScreen() {
       >
         <AdSlider ads={ads} intervalSec={sliderInterval} />
         {}
-        {/* TukTuk Mates — rendered only when at least one best-choice listener
+        {/* TalkMingo Mates (TukTuk: TukTuk Mates) — rendered only when at least one best-choice listener
             is online. Never shows offline cards, and hides entirely (header
             included) when none are online. */}
         {bestChoiceData.length > 0 && (
           <>
             <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>TukTuk Mates</Text>
+              <Text style={styles.sectionTitle}>{BRAND.matesTitle}</Text>
+              {/* TukTuk: <Text style={styles.sectionTitle}>TukTuk Mates</Text> */}
             </View>
 
-            {/* TukTuk Mates Horizontal Cards (Same size as People cards) */}
+            {/* TalkMingo Mates (TukTuk: TukTuk Mates) Horizontal Cards (Same size as People cards) */}
             <FlatList
               ref={flatListRef}
               data={bestChoiceData}
-              renderItem={renderTukTukMatesItem}
+              renderItem={renderMingoMatesItem}
               keyExtractor={(item) => item.id}
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -1610,6 +1615,7 @@ const styles = StyleSheet.create({
     marginTop: hp(0.8),
     marginBottom: hp(0.8),
   },
+  // Brand-neutral / TalkMingo carousel style (key kept as tuktukMatesCarouselContainer for backward compat)
   tuktukMatesCarouselContainer: {
     paddingHorizontal: wp(4),
     paddingBottom: hp(0.8),

@@ -3,6 +3,7 @@ const Listener = require('../models/listenerModel');
 const MemberReport = require('../models/MemberReport');
 const ApiResponse = require('../utils/apiResponse');
 const AppError = require('../utils/appError');
+const BRAND = require('../config/brand');
 
 class UserController {
   static async updateProfile(req, res, next) {
@@ -33,7 +34,8 @@ class UserController {
         }
         const age = calculateAge(dob);
         if (age === null || age < 18) {
-          throw new AppError('You must be at least 18 years old to join TukTuk', 400);
+          throw new AppError(`You must be at least 18 years old to join ${BRAND.name}`, 400);
+          // TukTuk: throw new AppError('You must be at least 18 years old to join TukTuk', 400);
         }
         update.dob = new Date(dob);
       }

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { authAPI } from '../utils/api'
+import { BRAND } from '../config/brand'
 
 export default function Login() {
   const navigate = useNavigate()
@@ -97,8 +98,9 @@ export default function Login() {
       }}>
         <div style={{ textAlign: 'center', marginBottom: 36 }}>
           <img
-            src="/logo.png"
-            alt="TukTuk"
+            src={BRAND.logoSrc}
+            alt={BRAND.name}
+            // TukTuk: src="/tuktuk_logo.png" alt="TukTuk"
             style={{
               width: 56,
               height: 56,
@@ -116,7 +118,8 @@ export default function Login() {
             margin: '16px 0 4px',
             letterSpacing: '-0.3px',
           }}>
-            TukTuk
+            {BRAND.name}
+            {/* TukTuk: TukTuk */}
           </h1>
           <p style={{
             color: 'var(--text-muted)',

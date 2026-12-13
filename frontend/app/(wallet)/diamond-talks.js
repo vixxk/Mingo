@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { hp, wp } from '../../utils/responsive';
 import { useState, useEffect, useRef } from 'react';
+import { BRAND } from '../../utils/brand';
 
 export default function DiamondToTalksScreen() {
   const insets = useSafeAreaInsets();
@@ -211,19 +212,21 @@ export default function DiamondToTalksScreen() {
 
         <Text style={styles.supportText}>
           For any queries please contact{' '}
-          <Text style={styles.supportEmail} onPress={() => Linking.openURL('mailto:support@tuktuk.com')}>support@tuktuk.com</Text>
+          <Text style={styles.supportEmail} onPress={() => Linking.openURL(`mailto:${BRAND.supportEmail}`)}>{BRAND.supportEmail}</Text>
+          {/* TukTuk: <Text style={styles.supportEmail} onPress={() => Linking.openURL('mailto:support@tuktuk.com')}>support@tuktuk.com</Text> */}
         </Text>
 
         <View style={styles.linksContainer}>
-          <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://api.talkmingo.com/terms')}>
+          <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL(BRAND.termsUrl)}>
             <Text style={styles.policyLink}>Terms</Text>
           </TouchableOpacity>
           <Text style={styles.policyDivider}>|</Text>
-          <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://api.talkmingo.com/privacy-policy')}>
+          <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL(BRAND.privacyUrl)}>
             <Text style={styles.policyLink}>Privacy</Text>
           </TouchableOpacity>
           <Text style={styles.policyDivider}>|</Text>
-          <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.tuktuk.com/community-guidelines')}>
+          <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL(BRAND.guidelinesUrl)}>
+            {/* TukTuk: Linking.openURL('https://www.tuktuk.com/community-guidelines') */}
             <Text style={styles.policyLink}>Guidelines</Text>
           </TouchableOpacity>
         </View>

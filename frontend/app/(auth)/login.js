@@ -27,6 +27,7 @@ import { ms, s, vs, hp, wp, SCREEN_HEIGHT, SCREEN_WIDTH, isSmallPhone } from '..
 import { authAPI } from '../../utils/api';
 import { incomingCallNative } from '../../utils/incomingCall';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { BRAND } from '../../utils/brand';
 
 const ADMIN_PHONE = '1234567890';
 const ADMIN_OTP = '0000';
@@ -388,7 +389,7 @@ export default function LoginScreen() {
                     hasDismissedRejection = dismissed === 'true' || userDismissed === 'true';
                   } catch (e) {}
 
-                  // Show the TukTuk "I Agree" popup on every user login
+                  // Show the TalkMingo (TukTuk) "I Agree" popup on every user login
                   // (never for listeners/admins) — rendered at the root layout.
                   if (String(role).toUpperCase() === 'USER') {
                     await AsyncStorage.setItem('pendingWelcomePopup', 'true');
@@ -631,11 +632,12 @@ export default function LoginScreen() {
               {}
               <View style={styles.footer}>
                 <Text style={styles.footerText}>By clicking, I Accept the </Text>
-                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://api.talkmingo.com/terms')}><Text style={styles.footerLink}>Terms & Conditions</Text></TouchableOpacity>
+                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL(BRAND.termsUrl)}><Text style={styles.footerLink}>Terms & Conditions</Text></TouchableOpacity>
                 <Text style={styles.footerText}>, </Text>
-                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://api.talkmingo.com/privacy-policy')}><Text style={styles.footerLink}>Privacy Policy</Text></TouchableOpacity>
+                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL(BRAND.privacyUrl)}><Text style={styles.footerLink}>Privacy Policy</Text></TouchableOpacity>
                 <Text style={styles.footerText}> & </Text>
-                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.tuktuk.com/community-guidelines')}><Text style={styles.footerLink}>Community Guidelines</Text></TouchableOpacity>
+                <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL(BRAND.guidelinesUrl)}><Text style={styles.footerLink}>Community Guidelines</Text></TouchableOpacity>
+                {/* TukTuk guidelines: Linking.openURL('https://www.tuktuk.com/community-guidelines') */}
               </View>
 
             </Animated.View>

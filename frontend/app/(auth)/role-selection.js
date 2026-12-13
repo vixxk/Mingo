@@ -15,6 +15,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ms, s, vs, hp, wp } from '../../utils/responsive';
+import { BRAND } from '../../utils/brand';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -49,7 +50,7 @@ export default function RoleSelectionScreen() {
     if (selectedRole === 'listener') {
       router.push('/(profile)/listener');
     } else {
-      // Regular users see the TukTuk "I Agree" popup right after signing in
+      // Regular users see the TalkMingo (TukTuk) "I Agree" popup right after signing in
       // (rendered globally by the root layout). Listeners never see it.
       try {
         await AsyncStorage.setItem('pendingWelcomePopup', 'true');
@@ -70,7 +71,8 @@ export default function RoleSelectionScreen() {
         <View style={styles.content}>
           <View style={styles.header}>
             <Text style={styles.title}>Choose Your Journey</Text>
-            <Text style={styles.subtitle}>Tell us how you'd like to experience TukTuk.</Text>
+            <Text style={styles.subtitle}>Tell us how you'd like to experience {BRAND.name}.</Text>
+            {/* TukTuk: <Text style={styles.subtitle}>Tell us how you'd like to experience TukTuk.</Text> */}
           </View>
 
           <View style={styles.cardsContainer}>

@@ -4,6 +4,7 @@ const config = require('./config/env');
 const { connectDB, mongoose } = require('./config/database');
 const http = require('http');
 const { initSocket, getIo } = require('./socket');
+const BRAND = require('./config/brand');
 
 const PORT = config.port;
 
@@ -63,11 +64,19 @@ const startServer = async () => {
   initSocket(server);
   app.set('io', getIo());
 
+  if (config.nodeEnv !== 'test') {
+    const WalletController = require('./controllers/walletController');
+    const RECONCILE_INTERVAL_MS = 15 * 60 * 1000;
+    setTimeout(() => WalletController.reconcilePlayPurchases(), 10000).unref();
+    setInterval(() => WalletController.reconcilePlayPurchases(), RECONCILE_INTERVAL_MS).unref();
+  }
+
   server.listen(PORT, () => {
     console.log(`
   ╔══════════════════════════════════════════╗
   ║                                          ║
-  ║        🎧  TUKTUK API SERVER 🎧          ║
+  ║        🎧  ${BRAND.bannerTitle.padEnd(28)}🎧          ║
+  // TukTuk: ║        🎧  TUKTUK API SERVER 🎧          ║
   ║                                          ║
   ║   Environment : ${config.nodeEnv.padEnd(22)}║
   ║   Port        : ${String(PORT).padEnd(22)}║

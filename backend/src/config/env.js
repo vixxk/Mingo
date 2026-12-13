@@ -1,5 +1,6 @@
 const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
+const BRAND = require('./brand');
 
 module.exports = {
   port: parseInt(process.env.PORT, 10) || 3000,
@@ -35,7 +36,8 @@ module.exports = {
 
   test: {
     adminPhone: process.env.TEST_ADMIN_PHONE,
-    adminEmail: process.env.ADMIN_EMAIL || process.env.TEST_ADMIN_EMAIL || 'admin@tuktuk.com',
+    adminEmail: process.env.ADMIN_EMAIL || process.env.TEST_ADMIN_EMAIL || BRAND.adminEmailDefault,
+    // TukTuk: adminEmail: process.env.ADMIN_EMAIL || process.env.TEST_ADMIN_EMAIL || 'admin@tuktuk.com',
     adminOtp: process.env.ADMIN_PASSCODE || process.env.TEST_ADMIN_OTP || '0000',
     adminPasscode: process.env.ADMIN_PASSCODE || process.env.TEST_ADMIN_OTP || '0000',
     listenerPhone: process.env.TEST_LISTENER_PHONE,

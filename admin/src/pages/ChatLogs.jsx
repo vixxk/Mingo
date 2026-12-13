@@ -8,6 +8,7 @@ import { adminAPI } from '../utils/api'
 import { Skeleton } from '../components/admin/Skeleton'
 import { formatSessionTime, sameMinute } from '../components/admin/ChatMessage'
 import { DateRangeFilterBar } from '../components/admin/DateRangeFilter'
+import { BRAND } from '../config/brand'
 
 
 function ParticipantAvatar({ participant, size = 40, support = false }) {
@@ -72,7 +73,8 @@ function SessionCard({ session, onClick }) {
   const listenerPart = participants.find(p => p && p.role === 'LISTENER') || null
 
   const rows = isAdmin
-    ? [userPart, { name: 'TukTuk Support', role: 'ADMIN', support: true }].filter(Boolean)
+    ? [userPart, { name: BRAND.supportName, role: 'ADMIN', support: true }].filter(Boolean)
+    // TukTuk: ? [userPart, { name: 'TukTuk Support', role: 'ADMIN', support: true }].filter(Boolean)
     : [userPart, listenerPart].filter(Boolean)
 
   // One card = ONE session → show that session's own status & stats.

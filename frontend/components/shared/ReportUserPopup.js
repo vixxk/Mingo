@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Modal, TouchableOpacity, TextInput, Dimensions,
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { userAPI } from '../../utils/api';
+import { BRAND } from '../../utils/brand';
 
 const { width: SW, height: SH } = Dimensions.get('window');
 
@@ -91,7 +92,8 @@ export default function ReportUserPopup({ visible, onClose, reportedUserId, repo
               </View>
               <Text style={st.title}>Report Submitted</Text>
               <Text style={st.description}>
-                Thank you for helping keep TukTuk safe. Our team will review this report shortly.
+                Thank you for helping keep {BRAND.name} safe. Our team will review this report shortly.
+                {/* TukTuk: Thank you for helping keep TukTuk safe. Our team will review this report shortly. */}
               </Text>
             </View>
           ) : (

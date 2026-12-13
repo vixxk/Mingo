@@ -14,6 +14,7 @@ import { StatusBar } from 'expo-status-bar';
 import { wp, hp } from '../utils/responsive';
 import { authAPI, setNetworkErrorScreenOpen } from '../utils/api';
 import ToastNotification from '../components/shared/ToastNotification';
+import { BRAND } from '../utils/brand';
 
 export default function NetworkErrorScreen() {
   const router = useRouter();
@@ -139,7 +140,8 @@ export default function NetworkErrorScreen() {
         visible: true,
         message: !hasInternet
           ? 'No internet connection. Please check your network connection.'
-          : 'Server Unreachable: We cannot reach the TukTuk servers. Please try again later.',
+          : `Server Unreachable: We cannot reach the ${BRAND.name} servers. Please try again later.`,
+          // TukTuk: : 'Server Unreachable: We cannot reach the TukTuk servers. Please try again later.',
         type: 'error'
       });
     } finally {
@@ -178,9 +180,11 @@ export default function NetworkErrorScreen() {
   }, [retrying, status]);
 
   const handleContactSupport = () => {
-    Linking.openURL('mailto:support@tuktuk.com?subject=Network%20Issue%20Report').catch((err) => {
+    Linking.openURL(`mailto:${BRAND.supportEmail}?subject=Network%20Issue%20Report`).catch((err) => {
+      // TukTuk: Linking.openURL('mailto:support@tuktuk.com?subject=Network%20Issue%20Report')
       console.error('Failed to open email client:', err);
-      Alert.alert('Error', 'Unable to open email client. Please email us at support@tuktuk.com');
+      Alert.alert('Error', `Unable to open email client. Please email us at ${BRAND.supportEmail}`);
+      // TukTuk: Alert.alert('Error', 'Unable to open email client. Please email us at support@tuktuk.com');
     });
   };
 
@@ -210,7 +214,8 @@ export default function NetworkErrorScreen() {
           {status === 'restored'
             ? 'Welcoming you back... We are redirecting you to your screen.'
             : internetStatus === 'online'
-            ? 'TukTuk servers are currently unreachable. We are working to restore connection. Please try again in a few moments.'
+            ? `${BRAND.name} servers are currently unreachable. We are working to restore connection. Please try again in a few moments.`
+            // TukTuk: ? 'TukTuk servers are currently unreachable. We are working to restore connection. Please try again in a few moments.'
             : "We couldn't complete your request. Please check your internet connection and try again."}
         </Text>
 

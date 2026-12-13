@@ -18,6 +18,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ms, hp, wp, s } from '../../utils/responsive';
 import { getAvatarUrl } from '../../utils/avatars';
 import { playIncomingCallSound, stopIncomingCallSound } from '../../utils/callSounds';
+import { BRAND } from '../../utils/brand';
 
 const SwipeButton = ({ label, icon, iconRotate = '0deg', color, direction = 'right', onSwipe }) => {
   const isLeft = direction === 'left';
@@ -193,10 +194,11 @@ const DedicatedCallPage = ({ call, onAccept, onReject }) => {
         style={styles.gradientBackground}
       >
         <SafeAreaView style={styles.safeArea}>
-          {/* Top Bar with TukTuk Logo on Top Left */}
+          {/* Top Bar with TalkMingo Logo on Top Left (TukTuk: TukTuk Logo) */}
           <View style={styles.headerRow}>
             <Image
-              source={require('../../images/tuktuk_horizontal.png')}
+              source={BRAND.splashLogo}
+              // TukTuk: source={require('../../images/tuktuk_horizontal.png')}
               style={styles.logoImage}
               resizeMode="contain"
             />
@@ -214,7 +216,8 @@ const DedicatedCallPage = ({ call, onAccept, onReject }) => {
             </Animated.View>
 
             <Text style={styles.callerName} numberOfLines={1}>
-              {call.callerName || 'TukTuk User'}
+              {call.callerName || BRAND.defaultUserName}
+              {/* TukTuk: {call.callerName || 'TukTuk User'} */}
             </Text>
 
             <Text style={styles.callTypeSubtitle}>

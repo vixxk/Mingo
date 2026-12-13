@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { ms, s, vs, SCREEN_WIDTH, SCREEN_HEIGHT } from '../utils/responsive';
+import { BRAND } from '../utils/brand';
 
 export default function SplashTransition() {
   const router = useRouter();
@@ -41,7 +42,8 @@ export default function SplashTransition() {
       <StatusBar style="light" />
       <Animated.View style={[styles.content, { opacity: fadeAnim, transform: [{ scale: scaleAnim }] }]}>
           <Image 
-            source={require('../images/tuktuk_horizontal.png')} 
+            source={BRAND.splashLogo} 
+            // TukTuk: source={require('../images/tuktuk_horizontal.png')}
             style={{ width: SCREEN_WIDTH * 0.8, height: SCREEN_HEIGHT * 0.2 }} 
             resizeMode="contain" 
         />

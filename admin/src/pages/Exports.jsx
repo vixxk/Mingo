@@ -5,6 +5,7 @@ import {
 } from 'react-icons/io5'
 import { adminAPI } from '../utils/api'
 import ToastNotification from '../components/shared/ToastNotification'
+import { BRAND } from '../config/brand'
 
 function csvEscape(val) {
   if (val === null || val === undefined) return '""'
@@ -103,7 +104,8 @@ export default function Exports() {
         u.createdAt ? new Date(u.createdAt).toLocaleString() : '—'
       ])
 
-      downloadCSV(`TukTuk_User_List_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
+      downloadCSV(`${BRAND.exportPrefix}_User_List_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
+      // TukTuk: downloadCSV(`TukTuk_User_List_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
       showToast(`Exported ${rows.length} registered user records`)
     } catch (e) {
       showToast(e.message || 'Failed to export users', 'error')
@@ -133,7 +135,8 @@ export default function Exports() {
         l.profileSubmittedAt ? new Date(l.profileSubmittedAt).toLocaleString() : '—'
       ])
 
-      downloadCSV(`TukTuk_Listener_List_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
+      downloadCSV(`${BRAND.exportPrefix}_Listener_List_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
+      // TukTuk: downloadCSV(`TukTuk_Listener_List_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
       showToast(`Exported ${rows.length} listener records`)
     } catch (e) {
       showToast(e.message || 'Failed to export listeners', 'error')
@@ -164,7 +167,8 @@ export default function Exports() {
         s.startTime ? new Date(s.startTime).toLocaleString() : '—'
       ])
 
-      downloadCSV(`TukTuk_Sessions_Report_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
+      downloadCSV(`${BRAND.exportPrefix}_Sessions_Report_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
+      // TukTuk: downloadCSV(`TukTuk_Sessions_Report_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
       showToast(`Exported ${rows.length} session records`)
     } catch (e) {
       showToast(e.message || 'Failed to export sessions', 'error')
@@ -193,7 +197,8 @@ export default function Exports() {
         t.createdAt ? new Date(t.createdAt).toLocaleString() : '—'
       ])
 
-      downloadCSV(`TukTuk_Transaction_Report_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
+      downloadCSV(`${BRAND.exportPrefix}_Transaction_Report_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
+      // TukTuk: downloadCSV(`TukTuk_Transaction_Report_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
       showToast(`Exported ${rows.length} transaction records`)
     } catch (e) {
       showToast(e.message || 'Failed to export transactions', 'error')
@@ -237,7 +242,8 @@ export default function Exports() {
         r.adminNotes || '—'
       ])
 
-      downloadCSV(`TukTuk_Payouts_Report_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
+      downloadCSV(`${BRAND.exportPrefix}_Payouts_Report_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
+      // TukTuk: downloadCSV(`TukTuk_Payouts_Report_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
       showToast(`Exported ${rows.length} payout records`)
     } catch (e) {
       showToast(e.message || 'Failed to export payouts', 'error')

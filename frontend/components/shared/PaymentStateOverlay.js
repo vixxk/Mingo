@@ -12,15 +12,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { ms, s, vs, wp, hp } from '../../utils/responsive';
+import { BRAND } from '../../utils/brand';
 
 /**
  * Dedicated Payment Processing, Success, and Failure screens for coin purchase flow.
- * Follows TukTuk Darkish Red theme matching Help & Support page.
+ * Follows TalkMingo Darkish Red theme matching Help & Support page.
+ * (TukTuk: Follows TukTuk Darkish Red theme matching Help & Support page.)
  * Uses percentage-based screen calculations (% wp/hp) for responsive UI consistency.
  */
 export default function PaymentStateOverlay({
   visible,
-  state = 'processing', // 'processing' | 'success' | 'failed'
+  state = 'processing', // 'processing' | 'pending' | 'success' | 'failed'
   coins = 5000,
   newBalance = 5070,
   errorMessage,
@@ -110,6 +112,38 @@ export default function PaymentStateOverlay({
             </View>
           )}
 
+          {/* ================= STEP B2: PENDING SCREEN ================= */}
+          {state === 'pending' && (
+            <View style={styles.stateBody}>
+              <View style={styles.failedIconWrap}>
+                <Ionicons name="time" size={wp(22)} color="#F59E0B" />
+              </View>
+
+              <Text style={styles.failedTitle}>Payment Pending</Text>
+              <Text style={styles.failedSubtitle}>
+                {errorMessage ||
+                  'Your payment is awaiting confirmation from Google Play. Coins will be credited automatically once confirmed.'}
+              </Text>
+
+              <View style={styles.buttonStack}>
+                <TouchableOpacity
+                  style={styles.primaryBtn}
+                  activeOpacity={0.85}
+                  onPress={onViewWallet || onClose}
+                >
+                  <LinearGradient
+                    colors={['#F59E0B', '#B45309']}
+                    start={{ x: 0, y: 0.5 }}
+                    end={{ x: 1, y: 0.5 }}
+                    style={styles.gradientBtn}
+                  >
+                    <Text style={styles.primaryBtnText}>Back to Wallet</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
           {/* ================= STEP C: SUCCESS SCREEN ================= */}
           {state === 'success' && (
             <View style={styles.stateBody}>
@@ -169,7 +203,8 @@ export default function PaymentStateOverlay({
               <Text style={styles.failedTitle}>Payment Failed</Text>
               <Text style={styles.failedSubtitle}>
                 {errorMessage ||
-                  'Incase any amount was deducted, please contact\nsupport@tuktuk.com'}
+                  `Incase any amount was deducted, please contact\n${BRAND.supportEmail}`}
+                {/* TukTuk: 'Incase any amount was deducted, please contact\nsupport@tuktuk.com' */}
               </Text>
 
               {/* Action Buttons */}
@@ -203,7 +238,8 @@ export default function PaymentStateOverlay({
           {/* Bottom Security Footer Badge */}
           <View style={styles.securityBadge}>
             <Ionicons name="shield-checkmark" size={wp(4.2)} color="#4ADE80" />
-            <Text style={styles.securityBadgeText}>Payment secured by Cashfree</Text>
+            <Text style={styles.securityBadgeText}>Payment secured by Google Play</Text>
+            {/* Legacy: <Text style={styles.securityBadgeText}>Payment secured by Cashfree</Text> */}
           </View>
 
         </Animated.View>

@@ -68,12 +68,12 @@ export default function HomeSkeleton() {
           <ShimmerBlock style={styles.adSlider} opacity={opacity} />
         </View>
 
-        {/* ── TukTuk Mates title ── */}
+        {/* ── TalkMingo Mates title (TukTuk: TukTuk Mates title) ── */}
         <View style={styles.sectionHeaderRow}>
           <ShimmerBlock style={styles.sectionTitle} opacity={opacity} />
         </View>
 
-        {/* ── TukTuk Mates carousel (Horizontal Cards) ── */}
+        {/* ── TalkMingo Mates carousel (TukTuk: TukTuk Mates carousel) ── */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
 
-  /* ═══ TukTuk Mates carousel ═══ */
+  /* ═══ TalkMingo Mates carousel (TukTuk: TukTuk Mates carousel) ═══ */
   carouselContainer: {
     paddingHorizontal: wp(4),
     gap: wp(3),

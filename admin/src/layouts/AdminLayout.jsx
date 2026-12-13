@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useAuth } from '../context/AuthContext'
 import LogoutPopup from '../components/shared/LogoutPopup'
 import { authAPI, adminAPI } from '../utils/api'
+import { BRAND } from '../config/brand'
 import {
   IoGrid, IoPeople, IoHeadset, IoCall, IoShieldCheckmark,
   IoSettings, IoLogOut, IoMenu, IoChevronForward, IoClose, IoChevronBack, IoImage,
@@ -204,8 +205,9 @@ export default function AdminLayout() {
               </button>
             )}
             <img
-              src="/logo.png"
-              alt="TukTuk"
+              src={BRAND.logoSrc}
+              alt={BRAND.name}
+              // TukTuk: src="/tuktuk_logo.png" alt="TukTuk"
               style={{
                 width: collapsed ? 40 : 50,
                 height: collapsed ? 40 : 50,
@@ -227,7 +229,8 @@ export default function AdminLayout() {
               transition: 'opacity 0.15s, font-size 0.3s',
               lineHeight: 1.2,
             }}>
-              TukTuk
+              {BRAND.name}
+              {/* TukTuk: TukTuk */}
             </div>
             <div style={{
               fontSize: collapsed ? 0 : 14,
@@ -632,8 +635,9 @@ export default function AdminLayout() {
               gap: 10,
               minWidth: 0,
             }}>
-              <img src="/logo.png" alt="TukTuk" style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'contain', flexShrink: 0 }} />
-              <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'var(--font-display)', letterSpacing: '-0.3px' }}>TukTuk Admin Panel</span>
+              <img src={BRAND.logoSrc} alt={BRAND.name} style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'contain', flexShrink: 0 }} />
+              <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'var(--font-display)', letterSpacing: '-0.3px' }}>{BRAND.adminPanelTitle}</span>
+              {/* TukTuk: <img src="/tuktuk_logo.png" alt="TukTuk" ... /> TukTuk Admin Panel */}
             </div>
           </div>
         )}

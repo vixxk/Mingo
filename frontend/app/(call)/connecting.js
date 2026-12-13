@@ -25,6 +25,7 @@ import { ms, s, vs, SCREEN_HEIGHT } from '../../utils/responsive';
 import { getAvatarUrl } from '../../utils/avatars';
 import InsufficientBalancePopup from '../../components/shared/InsufficientBalancePopup';
 import EndCallPopup from '../../components/call/EndCallPopup';
+import { BRAND } from '../../utils/brand';
 
 const { width: SW, height: SH } = Dimensions.get('window');
 
@@ -289,7 +290,8 @@ export default function ConnectingScreen() {
         
         if (userStr) {
           const user = JSON.parse(userStr);
-          callerName = user.name || user.username || 'TukTuk User';
+          callerName = user.name || user.username || BRAND.defaultUserName;
+          // TukTuk: callerName = user.name || user.username || 'TukTuk User';
           callerId = user.id || user._id;
           userRole = user.role || 'USER';
         }

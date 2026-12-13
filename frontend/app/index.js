@@ -11,6 +11,7 @@ import { ms, s, vs, SCREEN_WIDTH, SCREEN_HEIGHT } from '../utils/responsive';
 
 import { Notifications } from '../utils/notifications';
 import { authAPI } from '../utils/api';
+import { BRAND } from '../utils/brand';
 
 export default function SplashScreenPage() {
   const router = useRouter();
@@ -106,7 +107,8 @@ export default function SplashScreenPage() {
         setShowPermissionScreen(true);
         Alert.alert(
           "Permissions Required",
-          "Audio, Video, and Notification permissions are required to use TukTuk. Please grant all permissions to proceed.",
+          `Audio, Video, and Notification permissions are required to use ${BRAND.name}. Please grant all permissions to proceed.`,
+          // TukTuk: "Audio, Video, and Notification permissions are required to use TukTuk. Please grant all permissions to proceed.",
           [
             { text: "Open Settings", onPress: handleOpenSettings },
             { text: "Try Again", onPress: () => requestAndVerify() }
@@ -303,7 +305,8 @@ export default function SplashScreenPage() {
         <View style={styles.permissionCard}>
           <Text style={styles.permissionTitle}>Permissions Required</Text>
           <Text style={styles.permissionDesc}>
-            To start using TukTuk for calling and chatting with listeners, please allow the following permissions:
+            To start using {BRAND.name} for calling and chatting with listeners, please allow the following permissions:
+            {/* TukTuk: To start using TukTuk for calling and chatting with listeners, please allow the following permissions: */}
           </Text>
 
           <View style={styles.permissionList}>
@@ -367,7 +370,8 @@ export default function SplashScreenPage() {
       <Animated.View style={[styles.content, { opacity: fadeAnim, transform: [{ scale: scaleAnim }] }]}>
         <View style={styles.logoRow}>
           <Image 
-            source={require('../images/tuktuk_horizontal.png')} 
+            source={BRAND.splashLogo} 
+            // TukTuk: source={require('../images/tuktuk_horizontal.png')}
             style={{ width: SCREEN_WIDTH * 0.8, height: SCREEN_HEIGHT * 0.2 }} 
             resizeMode="contain" 
           />

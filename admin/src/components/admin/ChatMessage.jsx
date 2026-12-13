@@ -1,4 +1,5 @@
 import { IoChatbubble, IoGift, IoText, IoTimeOutline, IoStopCircle } from 'react-icons/io5'
+import { BRAND } from '../../config/brand'
 
 export function formatDate(dateStr) {
   if (!dateStr) return ''
@@ -255,7 +256,8 @@ export function MessageBubble({ item, avatarUrl, senderName, support = false }) 
             🛡️
           </div>
           <span style={{ fontSize: 10, fontWeight: 800, color: '#FBBF24', letterSpacing: '0.8px' }}>
-            TUKTUK SUPPORT
+            {BRAND.supportUpper}
+            {/* TukTuk: TUKTUK SUPPORT */}
           </span>
         </div>
           <span style={{ fontSize: 13, color: '#fff', lineHeight: 1.5 }}>{item.content}</span>

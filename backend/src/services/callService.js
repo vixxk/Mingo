@@ -12,6 +12,7 @@ const { getAvatarUrl } = require('../utils/avatars');
 const AppError = require('../utils/appError');
 const ActivityLog = require('../models/ActivityLog');
 const PushService = require('./pushService');
+const BRAND = require('../config/brand');
 
 /**
  * Builds the Agora call payload for a session, or an empty object when the
@@ -265,7 +266,8 @@ class CallService {
             callerPhoto: getAvatarUrl(user.gender, user.avatarIndex),
             callType: callType,
             customRingtoneUrl: customRingtoneUrl,
-            rejectUrl: `${(process.env.API_BASE_URL || process.env.PUBLIC_API_URL || 'https://backend.tuktuk.app/api').replace(/\/$/, '')}/call/reject`,
+            rejectUrl: `${(process.env.API_BASE_URL || process.env.PUBLIC_API_URL || BRAND.apiBaseFallback).replace(/\/$/, '')}/call/reject`,
+            // TukTuk: rejectUrl: `${(process.env.API_BASE_URL || process.env.PUBLIC_API_URL || 'https://backend.tuktuk.app/api').replace(/\/$/, '')}/call/reject`,
             // Agora credentials for audio/video calls (accepting side / notification path)
             ...agoraPayload,
           }

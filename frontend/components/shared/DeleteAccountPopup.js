@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ms, s, vs, wp, hp, SCREEN_HEIGHT } from '../../utils/responsive';
+import { BRAND } from '../../utils/brand';
 
 const DELETION_INFO = [
   [
@@ -113,7 +114,8 @@ export default function DeleteAccountPopup({ visible, onClose, onConfirm, isDele
               <View style={st.noticeBox}>
                 <Ionicons name="information-circle" size={wp(5)} color="#FCA5A5" style={{ marginRight: wp(2) }} />
                 <Text style={st.noticeText}>
-                  You will be redirected to the secure TukTuk account deletion web page to specify your reason and confirm deletion.
+                  You will be redirected to the secure {BRAND.name} account deletion web page to specify your reason and confirm deletion.
+                  {/* TukTuk: You will be redirected to the secure TukTuk account deletion web page to specify your reason and confirm deletion. */}
                 </Text>
               </View>
 
@@ -143,16 +145,17 @@ export default function DeleteAccountPopup({ visible, onClose, onConfirm, isDele
 
                 <Text style={st.infoFooter}>
                   For more information, please refer to our{'\n'}
-                  <Text style={st.linkText} onPress={() => Linking.openURL('https://api.talkmingo.com/privacy-policy')}>Privacy Policy</Text> and{' '}
-                  <Text style={st.linkText} onPress={() => Linking.openURL('https://api.talkmingo.com/terms')}>Terms of Service</Text>
+                  <Text style={st.linkText} onPress={() => Linking.openURL(BRAND.privacyUrl)}>Privacy Policy</Text> and{' '}
+                  <Text style={st.linkText} onPress={() => Linking.openURL(BRAND.termsUrl)}>Terms of Service</Text>
                 </Text>
               </View>
 
               {/* Help Text */}
               <Text style={st.helpText}>
                 Need help? Please write to:{' '}
-                <Text style={st.helpEmail} onPress={() => Linking.openURL('mailto:support@tuktuk.com')}>
-                  support@tuktuk.com
+                <Text style={st.helpEmail} onPress={() => Linking.openURL(`mailto:${BRAND.supportEmail}`)}>
+                  {BRAND.supportEmail}
+                  {/* TukTuk: support@tuktuk.com */}
                 </Text>
               </Text>
 

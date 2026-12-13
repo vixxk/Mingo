@@ -1,4 +1,5 @@
-package com.tuktuk.mobile
+package com.talkmingo.app
+// TukTuk: package com.tuktuk.mobile
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -129,7 +130,8 @@ object IncomingCallNotifications {
             // Channel creation failed — still try to post below.
         }
 
-        val callerName = payload.optString("callerName", "TukTuk")
+        val callerName = payload.optString("callerName", "TalkMingo")
+        // TukTuk: val callerName = payload.optString("callerName", "TukTuk")
         val callType = payload.optString("callType", "audio")
         val title = "Incoming ${if (callType == "video") "Video" else "Audio"} Call"
 
@@ -332,7 +334,8 @@ object IncomingCallNotifications {
                                  else if (cleanBase.endsWith("/api")) "$cleanBase/call/reject"
                                  else "$cleanBase/api/call/reject"
                     } else {
-                        apiUrl = "https://backend.tuktuk.app/api/call/reject"
+                        apiUrl = "https://backend.themingo.app/api/call/reject"
+                        // TukTuk: apiUrl = "https://backend.tuktuk.app/api/call/reject"
                     }
                 }
                 val url = java.net.URL(apiUrl)

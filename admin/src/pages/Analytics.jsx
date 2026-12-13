@@ -13,6 +13,7 @@ import { AdminPageSkeleton } from '../components/admin/Skeleton'
 import ToastNotification from '../components/shared/ToastNotification'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
+import { BRAND } from '../config/brand'
 
 const PIE_COLORS = ['var(--accent)', '#EC4899']
 
@@ -133,7 +134,8 @@ export default function Analytics() {
       doc.setFontSize(22)
       doc.setFont(undefined, 'bold')
       doc.setTextColor(139, 92, 246)
-      doc.text('TukTuk Analytics Report', 14, 22)
+      doc.text(BRAND.analyticsTitle, 14, 22)
+      // TukTuk: doc.text('TukTuk Analytics Report', 14, 22)
 
       doc.setFontSize(10)
       doc.setFont(undefined, 'normal')
@@ -234,7 +236,8 @@ export default function Analytics() {
         })
       }
 
-      const fileName = `tuktuk-analytics-${new Date().toISOString().split('T')[0]}.pdf`
+      const fileName = `${BRAND.analyticsSlug}-analytics-${new Date().toISOString().split('T')[0]}.pdf`
+      // TukTuk: const fileName = `tuktuk-analytics-${new Date().toISOString().split('T')[0]}.pdf`
       doc.save(fileName)
 
       setToast({ visible: true, message: 'PDF report downloaded successfully!', type: 'success' })

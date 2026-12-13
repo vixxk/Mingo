@@ -6,25 +6,30 @@ import { StatusBar } from 'expo-status-bar';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { hp, wp, ms, vs } from '../../utils/responsive';
 import { useRef, useEffect, useState, useCallback } from 'react';
+import { Platform } from 'react-native';
 import { walletAPI } from '../../utils/api';
+import { iapService } from '../../utils/iap';
+import { socketService } from '../../utils/socket';
 import StatusPopup from '../../components/shared/StatusPopup';
 import PaymentStateOverlay from '../../components/shared/PaymentStateOverlay';
+import { BRAND } from '../../utils/brand';
 
 const CDN_URL = process.env.EXPO_PUBLIC_CDN_URL || 'https://starpix-media-production.s3.ap-south-1.amazonaws.com';
 
 const DEFAULT_PACKAGES = [
-  { id: '1',  coins: 80,    originalPrice: 62,    price: 62,    discount: 0,  tag: 'Starter Offer', subTag: '',               iconUrl: `${CDN_URL}/coin_packages/v3/pack_80.png` },
-  { id: '2',  coins: 300,   originalPrice: 149,   price: 149,   discount: 0,  tag: '',              subTag: '',               iconUrl: `${CDN_URL}/coin_packages/v3/pack_300.png` },
-  { id: '3',  coins: 450,   originalPrice: 251,   price: 251,   discount: 0,  tag: 'Most Popular',  subTag: '',               iconUrl: `${CDN_URL}/coin_packages/v3/pack_450.png` },
-  { id: '4',  coins: 1100,  originalPrice: 550,   price: 550,   discount: 0,  tag: 'Hot',           subTag: '',               iconUrl: `${CDN_URL}/coin_packages/v3/pack_1100.png` },
-  { id: '5',  coins: 1800,  originalPrice: 1055,  price: 1055,  discount: 0,  tag: 'Hot',           subTag: '',               iconUrl: `${CDN_URL}/coin_packages/v3/pack_1800.png` },
-  { id: '6',  coins: 3500,  originalPrice: 1549,  price: 1049,  discount: 32, tag: 'Best Value',   subTag: 'Flat ₹500 off',  iconUrl: `${CDN_URL}/coin_packages/v3/pack_3500.png` },
-  { id: '7',  coins: 5000,  originalPrice: 1999,  price: 1999,  discount: 0,  tag: 'Super Saver',  subTag: '',               iconUrl: `${CDN_URL}/coin_packages/v3/pack_5000.png` },
-  { id: '8',  coins: 9000,  originalPrice: 3251,  price: 2651,  discount: 18, tag: 'Limited Offer', subTag: 'Flat ₹600 off',  iconUrl: `${CDN_URL}/coin_packages/v3/pack_9000.png` },
-  { id: '9',  coins: 15000, originalPrice: 6000,  price: 3600,  discount: 40, tag: 'Value Pack',    subTag: 'Flat ₹2400 off', iconUrl: `${CDN_URL}/coin_packages/v3/pack_15000.png` },
-  { id: '10', coins: 20000, originalPrice: 8000,  price: 5000,  discount: 38, tag: 'Premium Pack',  subTag: 'Flat ₹3000 off', iconUrl: `${CDN_URL}/coin_packages/v3/pack_20000.png` },
-  { id: '11', coins: 30000, originalPrice: 12000, price: 7500,  discount: 38, tag: 'Mega Pack',     subTag: 'Flat ₹4500 off', iconUrl: `${CDN_URL}/coin_packages/v3/pack_30000.png` },
-  { id: '12', coins: 50000, originalPrice: 18000, price: 11000, discount: 39, tag: 'Ultimate Pack', subTag: 'Flat ₹7000 off', iconUrl: `${CDN_URL}/coin_packages/v3/pack_50000.png` },
+  { id: '1',  googleProductId: 'mingo_coins_80',    coins: 80,    originalPrice: 62,    price: 62,    discount: 0,  tag: 'Starter Offer', subTag: '',               iconUrl: `${CDN_URL}/coin_packages/v3/pack_80.png` },
+  { id: '2',  googleProductId: 'mingo_coins_300',   coins: 300,   originalPrice: 149,   price: 149,   discount: 0,  tag: '',              subTag: '',               iconUrl: `${CDN_URL}/coin_packages/v3/pack_300.png` },
+  { id: '3',  googleProductId: 'mingo_coins_450',   coins: 450,   originalPrice: 251,   price: 251,   discount: 0,  tag: 'Most Popular',  subTag: '',               iconUrl: `${CDN_URL}/coin_packages/v3/pack_450.png` },
+  { id: '4',  googleProductId: 'mingo_coins_1100',  coins: 1100,  originalPrice: 550,   price: 550,   discount: 0,  tag: 'Hot',           subTag: '',               iconUrl: `${CDN_URL}/coin_packages/v3/pack_1100.png` },
+  { id: '5',  googleProductId: 'mingo_coins_1800',  coins: 1800,  originalPrice: 1055,  price: 1055,  discount: 0,  tag: 'Hot',           subTag: '',               iconUrl: `${CDN_URL}/coin_packages/v3/pack_1800.png` },
+  { id: '6',  googleProductId: 'mingo_coins_3500',  coins: 3500,  originalPrice: 1549,  price: 1049,  discount: 32, tag: 'Best Value',   subTag: 'Flat ₹500 off',  iconUrl: `${CDN_URL}/coin_packages/v3/pack_3500.png` },
+  { id: '7',  googleProductId: 'mingo_coins_5000',  coins: 5000,  originalPrice: 1999,  price: 1999,  discount: 0,  tag: 'Super Saver',  subTag: '',               iconUrl: `${CDN_URL}/coin_packages/v3/pack_5000.png` },
+  { id: '8',  googleProductId: 'mingo_coins_9000',  coins: 9000,  originalPrice: 3251,  price: 2651,  discount: 18, tag: 'Limited Offer', subTag: 'Flat ₹600 off',  iconUrl: `${CDN_URL}/coin_packages/v3/pack_9000.png` },
+  { id: '9',  googleProductId: 'mingo_coins_15000', coins: 15000, originalPrice: 6000,  price: 3600,  discount: 40, tag: 'Value Pack',    subTag: 'Flat ₹2400 off', iconUrl: `${CDN_URL}/coin_packages/v3/pack_15000.png` },
+  { id: '10', googleProductId: 'mingo_coins_20000', coins: 20000, originalPrice: 8000,  price: 5000,  discount: 38, tag: 'Premium Pack',  subTag: 'Flat ₹3000 off', iconUrl: `${CDN_URL}/coin_packages/v3/pack_20000.png` },
+  { id: '11', googleProductId: 'mingo_coins_30000', coins: 30000, originalPrice: 12000, price: 7500,  discount: 38, tag: 'Mega Pack',     subTag: 'Flat ₹4500 off', iconUrl: `${CDN_URL}/coin_packages/v3/pack_30000.png` },
+  { id: '12', googleProductId: 'mingo_coins_50000', coins: 50000, originalPrice: 18000, price: 11000, discount: 39, tag: 'Ultimate Pack', subTag: 'Flat ₹7000 off', iconUrl: `${CDN_URL}/coin_packages/v3/pack_50000.png` },
+  { id: '13', googleProductId: 'mingo_coins_10',    coins: 10,    originalPrice: 10,    price: 10,    discount: 0,  tag: 'Mini Pack',     subTag: '',               iconUrl: `${CDN_URL}/coin_packages/v3/pack_80.png` },
 ];
 
 const getCardGradient = (tag, isSelected) => {
@@ -90,14 +95,16 @@ const CoinCard = ({ item, isSelected, onSelect, onDoubleTap, isPurchasing }) => 
   const rawUrl = item.iconUrl || `${CDN_URL}/coin_packages/v3/pack_${item.coins}.png`;
   const iconUri = rawUrl.includes('/coin_packages/v3/') ? rawUrl : rawUrl.replace('/coin_packages/', '/coin_packages/v3/');
 
+  const isUnavailable = item.playCatalogLoaded && !item.playAvailable;
+
   return (
     <TouchableOpacity
       activeOpacity={0.88}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       onPress={handlePress}
-      disabled={isPurchasing}
-      style={styles.cardWrapper}
+      disabled={isPurchasing || isUnavailable}
+      style={[styles.cardWrapper, isUnavailable && { opacity: 0.45 }]}
     >
       <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
         <LinearGradient
@@ -150,7 +157,7 @@ const CoinCard = ({ item, isSelected, onSelect, onDoubleTap, isPurchasing }) => 
             {hasDiscount ? (
               <Text style={styles.priceOld}>₹{item.originalPrice}</Text>
             ) : null}
-            <Text style={styles.priceNew}>₹{item.price}</Text>
+            <Text style={styles.priceNew}>{item.displayPrice || `₹${item.price}`}</Text>
           </View>
         </LinearGradient>
       </Animated.View>
@@ -165,6 +172,7 @@ export default function BalanceScreen() {
   const [selectedPackage, setSelectedPackage] = useState(DEFAULT_PACKAGES[0]);
   const [balance, setBalance] = useState(0);
   const [diamonds, setDiamonds] = useState(0);
+  const [obfuscatedAccountId, setObfuscatedAccountId] = useState(null);
   const [isPurchasing, setIsPurchasing] = useState(false);
   const purchasingRef = useRef(false);
 
@@ -188,10 +196,21 @@ export default function BalanceScreen() {
     const pkgToBuy = targetPackage || selectedPackage;
     if (!pkgToBuy || purchasingRef.current) return;
 
+    if (pkgToBuy.playCatalogLoaded && !pkgToBuy.playAvailable) {
+      setPopup({
+        visible: true,
+        type: 'error',
+        title: 'Package Unavailable',
+        message: 'This coin package is currently unavailable on Google Play.',
+        onClose: () => setPopup((prev) => ({ ...prev, visible: false })),
+      });
+      return;
+    }
+
     purchasingRef.current = true;
     setIsPurchasing(true);
 
-    const productId = pkgToBuy.id || pkgToBuy._id;
+    const googleProductId = pkgToBuy.googleProductId || `mingo_coins_${pkgToBuy.coins}`;
     const previousBalance = balance;
 
     // Show Payment Processing Screen
@@ -204,9 +223,30 @@ export default function BalanceScreen() {
     });
 
     try {
-      await walletAPI.purchaseCoins(productId);
+      const result = await iapService.buyCoinProduct({
+        productId: googleProductId,
+        obfuscatedAccountId,
+        offerToken: pkgToBuy.offerToken,
+      });
+
+      if (result.status === 'cancelled') {
+        setPaymentOverlay((prev) => ({ ...prev, visible: false }));
+        return;
+      }
+
+      if (result.status === 'pending') {
+        setPaymentOverlay({
+          visible: true,
+          state: 'pending',
+          coins: pkgToBuy.coins,
+          newBalance: previousBalance,
+          errorMessage: 'Your payment is pending confirmation from Google Play. Coins will be added once confirmed.',
+        });
+        return;
+      }
+
       const balRes = await walletAPI.getBalance();
-      let updatedBal = balance + pkgToBuy.coins;
+      let updatedBal = result.coins ?? (balance + pkgToBuy.coins);
       if (balRes?.data) {
         updatedBal = balRes.data.coins;
         setBalance(balRes.data.coins);
@@ -232,7 +272,8 @@ export default function BalanceScreen() {
         state: 'failed',
         coins: pkgToBuy.coins,
         newBalance: previousBalance,
-        errorMessage: e?.response?.data?.message || 'Incase any amount was deducted, please contact support@tuktuk.com',
+        errorMessage: e?.data?.message || e?.message || `Incase any amount was deducted, please contact ${BRAND.supportEmail}`,
+        // TukTuk: errorMessage: e?.response?.data?.message || 'Incase any amount was deducted, please contact support@tuktuk.com',
       });
     } finally {
       purchasingRef.current = false;
@@ -248,20 +289,68 @@ export default function BalanceScreen() {
           if (balRes?.data) {
             setBalance(balRes.data.coins);
             setDiamonds(balRes.data.diamonds || Math.floor(balRes.data.coins / 10));
+            if (balRes.data.obfuscatedAccountId) {
+              setObfuscatedAccountId(balRes.data.obfuscatedAccountId);
+            }
           }
           const pkgRes = await walletAPI.getPackages();
-          if (pkgRes?.data?.packages && pkgRes.data.packages.length > 0) {
-            setPackages(pkgRes.data.packages);
-            setSelectedPackage((prev) => {
-              const found = pkgRes.data.packages.find(p => (p.id || p._id) === (prev?.id || prev?._id));
-              return found || pkgRes.data.packages[0];
-            });
+          if (pkgRes?.data?.obfuscatedAccountId) {
+            setObfuscatedAccountId(pkgRes.data.obfuscatedAccountId);
           }
+
+          let loadedPackages = (pkgRes?.data?.packages && pkgRes.data.packages.length > 0)
+            ? pkgRes.data.packages
+            : DEFAULT_PACKAGES;
+
+          // Fetch live localized prices & active product availability from Google Play
+          if (Platform.OS === 'android' && iapService.isSupportedRuntime()) {
+            try {
+              const skus = loadedPackages
+                .map((p) => p.googleProductId || `mingo_coins_${p.coins}`)
+                .filter(Boolean);
+              const playProducts = await iapService.fetchPlayProducts(skus);
+              const playCatalogLoaded = playProducts.size > 0;
+
+              loadedPackages = loadedPackages.map((p) => {
+                const sku = p.googleProductId || `mingo_coins_${p.coins}`;
+                const playItem = playProducts.get(sku);
+                return {
+                  ...p,
+                  googleProductId: sku,
+                  displayPrice: playItem?.displayPrice || `₹${p.price}`,
+                  price: typeof playItem?.price === 'number' ? playItem.price : p.price,
+                  offerToken: playItem?.offerToken || null,
+                  playAvailable: !!playItem,
+                  playCatalogLoaded,
+                };
+              });
+            } catch (iapErr) {
+              console.log('Google Play product fetch error:', iapErr?.message);
+            }
+          }
+
+          setPackages(loadedPackages);
+          setSelectedPackage((prev) => {
+            const found = loadedPackages.find(p => (p.id || p._id) === (prev?.id || prev?._id));
+            return found || loadedPackages[0];
+          });
         } catch (e) {
           console.log('Wallet fetch error:', e);
         }
       };
       loadData();
+
+      // Refresh balance when background/recovery verification completes
+      const handleBalanceUpdate = (payload) => {
+        if (typeof payload?.coins === 'number') {
+          setBalance(payload.coins);
+          setDiamonds(Math.floor(payload.coins / 10));
+        }
+      };
+      socketService.on('wallet_balance_updated', handleBalanceUpdate);
+      return () => {
+        socketService.off('wallet_balance_updated', handleBalanceUpdate);
+      };
     }, [])
   );
 
@@ -335,7 +424,8 @@ export default function BalanceScreen() {
             <TouchableOpacity activeOpacity={0.7} onPress={() => router.push('/(wallet)/diamond-talks')}>
               <Text style={styles.footerLink}>Learn more about Diamonds</Text>
             </TouchableOpacity>
-            <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL('https://www.tuktuk.com/refund-policy')}>
+            <TouchableOpacity activeOpacity={0.7} onPress={() => Linking.openURL(BRAND.refundUrl)}>
+              {/* TukTuk: Linking.openURL('https://www.tuktuk.com/refund-policy') */}
               <Text style={styles.refundLink}>Refund Policy</Text>
             </TouchableOpacity>
           </View>

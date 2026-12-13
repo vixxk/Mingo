@@ -26,6 +26,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ratingAPI, walletAPI, userAPI } from '../../utils/api';
 import StatusPopup from '../../components/shared/StatusPopup';
 import CenteredOfferPopup from '../../components/shared/CenteredOfferPopup';
+import { BRAND } from '../../utils/brand';
 
 // Enable smooth chip re-layout animations on Android
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -311,7 +312,8 @@ export default function CallFeedbackScreen() {
         
         <View style={[styles.transitionContent, { paddingTop: insets.top + vs(120) }]}>
           <Image 
-            source={require('../../images/tuktuk_horizontal.png')} 
+            source={BRAND.splashLogo} 
+            // TukTuk: source={require('../../images/tuktuk_horizontal.png')}
             style={styles.headerLogoImage} 
             resizeMode="contain" 
           />

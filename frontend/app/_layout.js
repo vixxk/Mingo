@@ -19,10 +19,12 @@ import { addNotificationReceivedListener, addNotificationResponseReceivedListene
 import { socketService } from '../utils/socket';
 import { incomingCallNative, onIncomingCallAction } from '../utils/incomingCall';
 import { callAPI, walletAPI } from '../utils/api';
+import { iapService } from '../utils/iap';
 import IncomingCallPopup from '../components/shared/IncomingCallPopup';
 import CallCancelledPopup from '../components/shared/CallCancelledPopup';
 import InsufficientBalancePopup from '../components/shared/InsufficientBalancePopup';
 import WelcomePopup from '../components/shared/WelcomePopup';
+import { BRAND } from '../utils/brand';
 
 
 
@@ -96,7 +98,8 @@ function RootLayout() {
           if (!alreadyDismissed) {
             Alert.alert(
               'Display Over Other Apps Permission Required',
-              'To keep calls active and allow background audio and video sharing when using other apps, TukTuk requires the "Display over other apps" permission.',
+              `To keep calls active and allow background audio and video sharing when using other apps, ${BRAND.name} requires the "Display over other apps" permission.`,
+              // TukTuk: 'To keep calls active and allow background audio and video sharing when using other apps, TukTuk requires the "Display over other apps" permission.',
               [
                 {
                   text: 'Cancel',
@@ -527,11 +530,22 @@ function RootLayout() {
       if (pendingNative) {
         handleNativeCallActionRef.current(pendingNative.action, pendingNative.payload);
       }
+
+      // Recover any Google Play purchases completed while the app was closed/backgrounded
+      iapService.recoverPendingPurchases().catch(() => {});
     };
 
     setup();
 
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        iapService.recoverPendingPurchases().catch(() => {});
+      }
+    });
+
     return () => {
+      appStateSub.remove();
+      iapService.dispose().catch(() => {});
       socketService.off('register_active_call_id', handleRegisterActiveCall);
       socketService.off('incoming_call', handleIncomingCall);
       socketService.off('call_cancelled', dismissCallGlobal);

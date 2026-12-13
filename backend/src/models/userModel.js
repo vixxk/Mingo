@@ -126,6 +126,12 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // Deterministic obfuscated account identifier sent to Google Play Billing
+    billingAccountId: {
+      type: String,
+      default: null,
+      index: true,
+    },
   },
   {
     timestamps: true,

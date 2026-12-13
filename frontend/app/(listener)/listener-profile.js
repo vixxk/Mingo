@@ -25,6 +25,7 @@ import LogoutPopup from '../../components/shared/LogoutPopup';
 import DeleteAccountPopup from '../../components/shared/DeleteAccountPopup';
 import ConfirmSwitchRolePopup from '../../components/shared/ConfirmSwitchRolePopup';
 import { restartApp } from '../../utils/restartApp';
+import { BRAND } from '../../utils/brand';
 
 const MENU_ITEMS = [
   { id: '17', label: 'Payout', icon: 'wallet-outline', route: '/(listener)/payout' },
@@ -160,13 +161,15 @@ export default function ListenerProfileScreen() {
     if (item.action === 'issue') {
       setShowIssuePopup(true);
     } else if (item.action === 'privacy') {
-      Linking.openURL('https://api.talkmingo.com/privacy-policy');
+      Linking.openURL(BRAND.privacyUrl);
     } else if (item.action === 'terms') {
-      Linking.openURL('https://api.talkmingo.com/terms');
+      Linking.openURL(BRAND.termsUrl);
     } else if (item.action === 'guidelines') {
-      Linking.openURL('https://www.tuktuk.com/community-guidelines');
+      Linking.openURL(BRAND.guidelinesUrl);
+      // TukTuk: Linking.openURL('https://www.tuktuk.com/community-guidelines');
     } else if (item.action === 'safety') {
-      Linking.openURL('https://www.tuktuk.com/safety-center');
+      Linking.openURL(BRAND.safetyUrl);
+      // TukTuk: Linking.openURL('https://www.tuktuk.com/safety-center');
     } else if (item.action === 'delete') {
       setShowDeletePopup(true);
     } else if (item.action === 'become-user') {

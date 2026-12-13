@@ -259,7 +259,8 @@ export async function registerForPushNotificationsAsync() {
 
     try {
       const projectId =
-        Constants?.expoConfig?.extra?.eas?.projectId ?? '0c947714-f505-438b-a339-78e58283ba34';
+        Constants?.expoConfig?.extra?.eas?.projectId ?? '50c7177e-a133-4798-b262-5297a51b5b87';
+        // TukTuk EAS projectId: '0c947714-f505-438b-a339-78e58283ba34'
         
       token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
       console.log('Push Token received:', token);

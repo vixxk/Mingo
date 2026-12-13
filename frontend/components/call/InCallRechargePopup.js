@@ -8,25 +8,28 @@ import {
   ScrollView,
   ActivityIndicator,
   Image,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ms, s, vs } from '../../utils/responsive';
 import { walletAPI } from '../../utils/api';
+import { iapService } from '../../utils/iap';
 
 const DEFAULT_PACKAGES = [
-  { id: '1',  coins: 80,    originalPrice: 62,    price: 62,    discount: 0,  tag: 'Starter Offer', subTag: '' },
-  { id: '2',  coins: 300,   originalPrice: 149,   price: 149,   discount: 0,  tag: '',              subTag: '' },
-  { id: '3',  coins: 450,   originalPrice: 251,   price: 251,   discount: 0,  tag: 'Most Popular',  subTag: '' },
-  { id: '4',  coins: 1100,  originalPrice: 550,   price: 550,   discount: 0,  tag: 'Hot',           subTag: '' },
-  { id: '5',  coins: 1800,  originalPrice: 1055,  price: 1055,  discount: 0,  tag: 'Hot',           subTag: '' },
-  { id: '6',  coins: 3500,  originalPrice: 1549,  price: 1049,  discount: 32, tag: 'Best Value',   subTag: 'Flat ₹500 off' },
-  { id: '7',  coins: 5000,  originalPrice: 1999,  price: 1999,  discount: 0,  tag: 'Super Saver',  subTag: '' },
-  { id: '8',  coins: 9000,  originalPrice: 3251,  price: 2651,  discount: 18, tag: 'Limited Offer', subTag: 'Flat ₹600 off' },
-  { id: '9',  coins: 15000, originalPrice: 6000,  price: 3600,  discount: 40, tag: 'Value Pack',    subTag: 'Flat ₹2400 off' },
-  { id: '10', coins: 20000, originalPrice: 8000,  price: 5000,  discount: 38, tag: 'Premium Pack',  subTag: 'Flat ₹3000 off' },
-  { id: '11', coins: 30000, originalPrice: 12000, price: 7500,  discount: 38, tag: 'Mega Pack',     subTag: 'Flat ₹4500 off' },
-  { id: '12', coins: 50000, originalPrice: 18000, price: 11000, discount: 39, tag: 'Ultimate Pack', subTag: 'Flat ₹7000 off' },
+  { id: '1',  googleProductId: 'mingo_coins_80',    coins: 80,    originalPrice: 62,    price: 62,    discount: 0,  tag: 'Starter Offer', subTag: '' },
+  { id: '2',  googleProductId: 'mingo_coins_300',   coins: 300,   originalPrice: 149,   price: 149,   discount: 0,  tag: '',              subTag: '' },
+  { id: '3',  googleProductId: 'mingo_coins_450',   coins: 450,   originalPrice: 251,   price: 251,   discount: 0,  tag: 'Most Popular',  subTag: '' },
+  { id: '4',  googleProductId: 'mingo_coins_1100',  coins: 1100,  originalPrice: 550,   price: 550,   discount: 0,  tag: 'Hot',           subTag: '' },
+  { id: '5',  googleProductId: 'mingo_coins_1800',  coins: 1800,  originalPrice: 1055,  price: 1055,  discount: 0,  tag: 'Hot',           subTag: '' },
+  { id: '6',  googleProductId: 'mingo_coins_3500',  coins: 3500,  originalPrice: 1549,  price: 1049,  discount: 32, tag: 'Best Value',   subTag: 'Flat ₹500 off' },
+  { id: '7',  googleProductId: 'mingo_coins_5000',  coins: 5000,  originalPrice: 1999,  price: 1999,  discount: 0,  tag: 'Super Saver',  subTag: '' },
+  { id: '8',  googleProductId: 'mingo_coins_9000',  coins: 9000,  originalPrice: 3251,  price: 2651,  discount: 18, tag: 'Limited Offer', subTag: 'Flat ₹600 off' },
+  { id: '9',  googleProductId: 'mingo_coins_15000', coins: 15000, originalPrice: 6000,  price: 3600,  discount: 40, tag: 'Value Pack',    subTag: 'Flat ₹2400 off' },
+  { id: '10', googleProductId: 'mingo_coins_20000', coins: 20000, originalPrice: 8000,  price: 5000,  discount: 38, tag: 'Premium Pack',  subTag: 'Flat ₹3000 off' },
+  { id: '11', googleProductId: 'mingo_coins_30000', coins: 30000, originalPrice: 12000, price: 7500,  discount: 38, tag: 'Mega Pack',     subTag: 'Flat ₹4500 off' },
+  { id: '12', googleProductId: 'mingo_coins_50000', coins: 50000, originalPrice: 18000, price: 11000, discount: 39, tag: 'Ultimate Pack', subTag: 'Flat ₹7000 off' },
+  { id: '13', googleProductId: 'mingo_coins_10',    coins: 10,    originalPrice: 10,    price: 10,    discount: 0,  tag: 'Mini Pack',     subTag: '',               iconUrl: `${process.env.EXPO_PUBLIC_CDN_URL || 'https://starpix-media-production.s3.ap-south-1.amazonaws.com'}/coin_packages/v3/pack_80.png` },
 ];
 
 const SUCCESS_DISPLAY_MS = 5000;
@@ -35,18 +38,51 @@ export default function InCallRechargePopup({ visible, onClose, onRechargeSucces
   const slideAnim = useRef(new Animated.Value(600)).current;
   const overlayAnim = useRef(new Animated.Value(0)).current;
   const [packages, setPackages] = useState(DEFAULT_PACKAGES);
+  const [obfuscatedAccountId, setObfuscatedAccountId] = useState(null);
   const [loading, setLoading] = useState(false);
   const [purchasing, setPurchasing] = useState(null); // packageId being purchased
   const [purchaseSuccess, setPurchaseSuccess] = useState(false);
+  const [purchasePending, setPurchasePending] = useState(false);
+  const [purchaseError, setPurchaseError] = useState('');
   const purchasingRef = useRef(false);
 
   const loadPackages = useCallback(async () => {
     try {
       setLoading(true);
       const res = await walletAPI.getPackages();
-      if (res?.data?.packages && res.data.packages.length > 0) {
-        setPackages(res.data.packages);
+      if (res?.data?.obfuscatedAccountId) {
+        setObfuscatedAccountId(res.data.obfuscatedAccountId);
       }
+      let loadedPackages = (res?.data?.packages && res.data.packages.length > 0)
+        ? res.data.packages
+        : DEFAULT_PACKAGES;
+
+      if (Platform.OS === 'android' && iapService.isSupportedRuntime()) {
+        try {
+          const skus = loadedPackages
+            .map((p) => p.googleProductId || `mingo_coins_${p.coins}`)
+            .filter(Boolean);
+          const playProducts = await iapService.fetchPlayProducts(skus);
+          const playCatalogLoaded = playProducts.size > 0;
+          loadedPackages = loadedPackages.map((p) => {
+            const sku = p.googleProductId || `mingo_coins_${p.coins}`;
+            const playItem = playProducts.get(sku);
+            return {
+              ...p,
+              googleProductId: sku,
+              displayPrice: playItem?.displayPrice || `₹${p.price}`,
+              price: typeof playItem?.price === 'number' ? playItem.price : p.price,
+              offerToken: playItem?.offerToken || null,
+              playAvailable: !!playItem,
+              playCatalogLoaded,
+            };
+          });
+        } catch (iapErr) {
+          console.log('In-call Play products fetch error:', iapErr?.message);
+        }
+      }
+
+      setPackages(loadedPackages);
     } catch (e) {
       console.log('Failed to load packages in call popup:', e);
     } finally {
@@ -57,6 +93,8 @@ export default function InCallRechargePopup({ visible, onClose, onRechargeSucces
   useEffect(() => {
     if (visible) {
       setPurchaseSuccess(false);
+      setPurchasePending(false);
+      setPurchaseError('');
       setPurchasing(null);
       purchasingRef.current = false;
       loadPackages();
@@ -72,14 +110,42 @@ export default function InCallRechargePopup({ visible, onClose, onRechargeSucces
     }
   }, [visible, loadPackages]);
 
-  const handlePurchase = useCallback(async (packageId) => {
-    if (purchasingRef.current) return;
+  const handlePurchase = useCallback(async (pkg) => {
+    if (!pkg || purchasingRef.current) return;
+    if (pkg.playCatalogLoaded && !pkg.playAvailable) {
+      setPurchaseError('This coin package is currently unavailable in Google Play.');
+      return;
+    }
+
+    const packageId = pkg.id || pkg._id;
+    const googleProductId = pkg.googleProductId || `mingo_coins_${pkg.coins}`;
+
     purchasingRef.current = true;
+    setPurchaseError('');
+    setPurchasePending(false);
+
     try {
       setPurchasing(packageId);
-      await walletAPI.purchaseCoins(packageId);
+      const result = await iapService.buyCoinProduct({
+        productId: googleProductId,
+        obfuscatedAccountId,
+        offerToken: pkg.offerToken,
+      });
+
+      if (result.status === 'cancelled') {
+        setPurchasing(null);
+        purchasingRef.current = false;
+        return;
+      }
+
+      if (result.status === 'pending') {
+        setPurchasePending(true);
+        setPurchasing(null);
+        purchasingRef.current = false;
+        return;
+      }
+
       setPurchaseSuccess(true);
-      // Notify parent that recharge was successful
       setTimeout(() => {
         if (onRechargeSuccess) onRechargeSuccess();
         setPurchasing(null);
@@ -87,10 +153,11 @@ export default function InCallRechargePopup({ visible, onClose, onRechargeSucces
       }, SUCCESS_DISPLAY_MS);
     } catch (e) {
       console.log('Purchase failed:', e);
+      setPurchaseError(e?.data?.message || e?.message || 'Payment failed. Please try again.');
       setPurchasing(null);
       purchasingRef.current = false;
     }
-  }, [onRechargeSuccess]);
+  }, [onRechargeSuccess, obfuscatedAccountId]);
 
   if (!visible) return null;
 
@@ -139,8 +206,24 @@ export default function InCallRechargePopup({ visible, onClose, onRechargeSucces
             </View>
           )}
 
+          {/* Pending state */}
+          {purchasePending && !purchaseSuccess && (
+            <View style={styles.successContainer}>
+              <Ionicons name="time" size={48} color="#F59E0B" />
+              <Text style={[styles.successText, { color: '#F59E0B' }]}>Payment Pending</Text>
+              <Text style={styles.successSubtext}>Waiting for Google Play confirmation</Text>
+            </View>
+          )}
+
+          {purchaseError ? (
+            <View style={[styles.warningBanner, { backgroundColor: 'rgba(239, 68, 68, 0.14)', borderColor: 'rgba(239, 68, 68, 0.35)' }]}>
+              <Ionicons name="alert-circle" size={18} color="#EF4444" />
+              <Text style={[styles.warningText, { color: '#FCA5A5' }]}>{purchaseError}</Text>
+            </View>
+          ) : null}
+
           {/* Packages */}
-          {!purchaseSuccess && (
+          {!purchaseSuccess && !purchasePending && (
             <ScrollView
               style={styles.packageList}
               contentContainerStyle={styles.packageListContent}
@@ -155,15 +238,16 @@ export default function InCallRechargePopup({ visible, onClose, onRechargeSucces
                 packages.map((pkg) => {
                   const targetId = pkg.id || pkg._id;
                   const isThisPurchasing = purchasing === targetId;
+                  const isUnavailable = pkg.playCatalogLoaded && !pkg.playAvailable;
                   const hasDiscount = pkg.originalPrice && Number(pkg.originalPrice) > Number(pkg.price);
 
                   return (
                     <TouchableOpacity
                       key={targetId}
-                      style={[styles.packageCard, isThisPurchasing && styles.packageCardActive]}
+                      style={[styles.packageCard, isThisPurchasing && styles.packageCardActive, isUnavailable && { opacity: 0.45 }]}
                       activeOpacity={0.75}
-                      onPress={() => handlePurchase(targetId)}
-                      disabled={purchasing !== null}
+                      onPress={() => handlePurchase(pkg)}
+                      disabled={purchasing !== null || isUnavailable}
                     >
                       <View style={styles.packageLeft}>
                         <View style={styles.coinsRow}>
@@ -200,7 +284,7 @@ export default function InCallRechargePopup({ visible, onClose, onRechargeSucces
                           <ActivityIndicator size="small" color="#fff" />
                         ) : (
                           <View style={styles.priceBtn}>
-                            <Text style={styles.priceText}>₹{pkg.price}</Text>
+                            <Text style={styles.priceText}>{pkg.displayPrice || `₹${pkg.price}`}</Text>
                           </View>
                         )}
                       </View>

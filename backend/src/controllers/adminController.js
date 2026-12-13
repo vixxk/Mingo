@@ -18,6 +18,7 @@ const {
   sendListenerRejectionNotification, 
   sendProfileUpdateNotification 
 } = require('../../utils/notifications');
+const BRAND = require('../config/brand');
 
 class AdminController {
   static async getStats(req, res, next) {
@@ -1090,6 +1091,8 @@ class AdminController {
       const maxId = packages.reduce((max, p) => Math.max(max, parseInt(p.id) || 0), 0);
       const newPkg = {
         id: String(maxId + 1),
+        googleProductId: req.body.googleProductId || `mingo_coins_${req.body.coins}`,
+        purchaseOptionId: req.body.purchaseOptionId || `buy_${req.body.coins}_coins`,
         coins: req.body.coins,
         price: req.body.price,
         originalPrice: req.body.originalPrice,
@@ -1116,7 +1119,7 @@ class AdminController {
       if (index === -1) {
         throw new AppError('Coin package not found', 404);
       }
-      const allowed = ['coins', 'price', 'originalPrice', 'discount', 'tag', 'subTag', 'isPopular'];
+      const allowed = ['googleProductId', 'purchaseOptionId', 'coins', 'price', 'originalPrice', 'discount', 'tag', 'subTag', 'isPopular'];
       allowed.forEach(field => {
         if (req.body[field] !== undefined) {
           settings.coinPricing[index][field] = req.body[field];
@@ -1149,22 +1152,23 @@ class AdminController {
     try {
       const SystemSettings = require('../models/SystemSettings');
       const defaults = [
-        { id: '1',  coins: 80,    originalPrice: 62,    price: 62,    discount: 0,  tag: 'Starter Offer', subTag: '',               isPopular: false },
-        { id: '2',  coins: 300,   originalPrice: 149,   price: 149,   discount: 0,  tag: '',              subTag: '',               isPopular: false },
-        { id: '3',  coins: 450,   originalPrice: 251,   price: 251,   discount: 0,  tag: 'Most Popular',  subTag: '',               isPopular: true  },
-        { id: '4',  coins: 1100,  originalPrice: 550,   price: 550,   discount: 0,  tag: 'Hot',           subTag: '',               isPopular: false },
-        { id: '5',  coins: 1800,  originalPrice: 1055,  price: 1055,  discount: 0,  tag: 'Hot',           subTag: '',               isPopular: false },
-        { id: '6',  coins: 3500,  originalPrice: 1549,  price: 1049,  discount: 32, tag: 'Best Value',   subTag: 'Flat ₹500 off',  isPopular: false },
-        { id: '7',  coins: 5000,  originalPrice: 1999,  price: 1999,  discount: 0,  tag: 'Super Saver',  subTag: '',               isPopular: false },
-        { id: '8',  coins: 9000,  originalPrice: 3251,  price: 2651,  discount: 18, tag: 'Limited Offer', subTag: 'Flat ₹600 off',  isPopular: false },
-        { id: '9',  coins: 15000, originalPrice: 6000,  price: 3600,  discount: 40, tag: 'Value Pack',    subTag: 'Flat ₹2400 off', isPopular: false },
-        { id: '10', coins: 20000, originalPrice: 8000,  price: 5000,  discount: 38, tag: 'Premium Pack',  subTag: 'Flat ₹3000 off', isPopular: false },
-        { id: '11', coins: 30000, originalPrice: 12000, price: 7500,  discount: 38, tag: 'Mega Pack',     subTag: 'Flat ₹4500 off', isPopular: false },
-        { id: '12', coins: 50000, originalPrice: 18000, price: 11000, discount: 39, tag: 'Ultimate Pack', subTag: 'Flat ₹7000 off', isPopular: false },
+        { id: '1',  googleProductId: 'mingo_coins_80',    purchaseOptionId: 'buy_80_coins',    coins: 80,    originalPrice: 62,    price: 62,    discount: 0,  tag: 'Starter Offer', subTag: '',               isPopular: false },
+        { id: '2',  googleProductId: 'mingo_coins_300',   purchaseOptionId: 'buy_300_coins',   coins: 300,   originalPrice: 149,   price: 149,   discount: 0,  tag: '',              subTag: '',               isPopular: false },
+        { id: '3',  googleProductId: 'mingo_coins_450',   purchaseOptionId: 'buy_450_coins',   coins: 450,   originalPrice: 251,   price: 251,   discount: 0,  tag: 'Most Popular',  subTag: '',               isPopular: true  },
+        { id: '4',  googleProductId: 'mingo_coins_1100',  purchaseOptionId: 'buy_1100_coins',  coins: 1100,  originalPrice: 550,   price: 550,   discount: 0,  tag: 'Hot',           subTag: '',               isPopular: false },
+        { id: '5',  googleProductId: 'mingo_coins_1800',  purchaseOptionId: 'buy_1800_coins',  coins: 1800,  originalPrice: 1055,  price: 1055,  discount: 0,  tag: 'Hot',           subTag: '',               isPopular: false },
+        { id: '6',  googleProductId: 'mingo_coins_3500',  purchaseOptionId: 'buy_3500_coins',  coins: 3500,  originalPrice: 1549,  price: 1049,  discount: 32, tag: 'Best Value',   subTag: 'Flat ₹500 off',  isPopular: false },
+        { id: '7',  googleProductId: 'mingo_coins_5000',  purchaseOptionId: 'buy_5000_coins',  coins: 5000,  originalPrice: 1999,  price: 1999,  discount: 0,  tag: 'Super Saver',  subTag: '',               isPopular: false },
+        { id: '8',  googleProductId: 'mingo_coins_9000',  purchaseOptionId: 'buy_9000_coins',  coins: 9000,  originalPrice: 3251,  price: 2651,  discount: 18, tag: 'Limited Offer', subTag: 'Flat ₹600 off',  isPopular: false },
+        { id: '9',  googleProductId: 'mingo_coins_15000', purchaseOptionId: 'buy_15000_coins', coins: 15000, originalPrice: 6000,  price: 3600,  discount: 40, tag: 'Value Pack',    subTag: 'Flat ₹2400 off', isPopular: false },
+        { id: '10', googleProductId: 'mingo_coins_20000', purchaseOptionId: 'buy_20000_coins', coins: 20000, originalPrice: 8000,  price: 5000,  discount: 38, tag: 'Premium Pack',  subTag: 'Flat ₹3000 off', isPopular: false },
+        { id: '11', googleProductId: 'mingo_coins_30000', purchaseOptionId: 'buy_30000_coins', coins: 30000, originalPrice: 12000, price: 7500,  discount: 38, tag: 'Mega Pack',     subTag: 'Flat ₹4500 off', isPopular: false },
+        { id: '12', googleProductId: 'mingo_coins_50000', purchaseOptionId: 'buy_50000_coins', coins: 50000, originalPrice: 18000, price: 11000, discount: 39, tag: 'Ultimate Pack', subTag: 'Flat ₹7000 off', isPopular: false },
+        { id: '13', googleProductId: 'mingo_coins_10',    purchaseOptionId: 'buy_10_coins',    coins: 10,    originalPrice: 10,    price: 10,    discount: 0,  tag: 'Mini Pack',     subTag: '',               isPopular: false },
       ];
       const settings = await SystemSettings.getSettings();
       settings.coinPricing = defaults;
-      settings.activePackagesCount = 12;
+      settings.activePackagesCount = 13;
       await settings.save();
       return ApiResponse.success(res, defaults, 'Coin packages reset to defaults');
     } catch (err) {
@@ -1307,7 +1311,8 @@ class AdminController {
         switch (status) {
           case 'paid':
             title = 'Payout Credited 🎉';
-            body = `Your payout of ${netStr}${tdsNote} has been credited. Thanks for being part of TukTuk!`;
+            body = `Your payout of ${netStr}${tdsNote} has been credited. Thanks for being part of ${BRAND.name}!`;
+            // TukTuk: body = `Your payout of ${netStr}${tdsNote} has been credited. Thanks for being part of TukTuk!`;
             break;
           case 'approved':
             title = 'Payout Approved ✅';
@@ -2247,7 +2252,7 @@ class AdminController {
    * Returns chat logs with ONE CARD PER CHAT SESSION — each paid chat session
    * gets its own card and its own scoped message thread, mirroring how the
    * mobile app presents conversations. Conversations that never had a session
-   * (free-chat phase / TukTuk Support threads) get a single "sessionless" card.
+   * (free-chat phase / TalkMingo Support threads; TukTuk: TukTuk Support threads) get a single "sessionless" card.
    *
    * Pass `sessionId` (the card's `id`) to get a single card with its full
    * message thread for the detail page. Cards are paginated AFTER expansion,
@@ -2318,7 +2323,7 @@ class AdminController {
         const populatedParticipants = (conv.participants || []).filter(Boolean);
         const participantIds = populatedParticipants.map(p => p._id);
 
-        // A conversation is a "TukTuk Support" thread when any participant is an admin.
+        // A conversation is a "TalkMingo Support" (TukTuk: "TukTuk Support") thread when any participant is an admin.
         const adminParticipant = populatedParticipants.find(p => p && (p.role === 'ADMIN' || String(p.role || '').endsWith('_ADMIN')));
         const isAdminConv = !!adminParticipant;
 

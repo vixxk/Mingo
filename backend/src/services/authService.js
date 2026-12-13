@@ -7,6 +7,7 @@ const User = require('../models/userModel');
 const Listener = require('../models/listenerModel');
 const AppError = require('../utils/appError');
 const { calculateAge } = require('../utils/ageHelper');
+const BRAND = require('../config/brand');
 
 const isTestPhoneNumber = (phone) => {
   if (!phone) return false;
@@ -130,7 +131,8 @@ class AuthService {
         user.deletedAt = null;
         await user.save();
       } else {
-        throw new AppError('This account has been deleted. Please sign up again if you wish to use TukTuk.', 410);
+        throw new AppError(`This account has been deleted. Please sign up again if you wish to use ${BRAND.name}.`, 410);
+        // TukTuk: throw new AppError('This account has been deleted. Please sign up again if you wish to use TukTuk.', 410);
       }
     }
 
@@ -152,7 +154,8 @@ class AuthService {
       }
       const age = calculateAge(dob);
       if (age === null || age < 18) {
-        throw new AppError('You must be at least 18 years old to join TukTuk', 400);
+        throw new AppError(`You must be at least 18 years old to join ${BRAND.name}`, 400);
+        // TukTuk: throw new AppError('You must be at least 18 years old to join TukTuk', 400);
       }
 
       try {
@@ -242,7 +245,8 @@ class AuthService {
       throw new AppError('Email/phone number and passcode are required', 400);
     }
 
-    const envAdminEmail = (config.test.adminEmail || process.env.ADMIN_EMAIL || process.env.TEST_ADMIN_EMAIL || 'admin@tuktuk.com').toLowerCase().trim();
+    const envAdminEmail = (config.test.adminEmail || process.env.ADMIN_EMAIL || process.env.TEST_ADMIN_EMAIL || BRAND.adminEmailDefault).toLowerCase().trim();
+    // TukTuk: const envAdminEmail = (config.test.adminEmail || process.env.ADMIN_EMAIL || process.env.TEST_ADMIN_EMAIL || 'admin@tuktuk.com').toLowerCase().trim();
     const envAdminPhone = (config.test.adminPhone || process.env.TEST_ADMIN_PHONE || '').trim();
     const envAdminPasscode = String(config.test.adminPasscode || config.test.adminOtp || process.env.ADMIN_PASSCODE || process.env.TEST_ADMIN_OTP || '0000').trim();
 
@@ -255,10 +259,12 @@ class AuthService {
     const isTestAdmin = (
       (envAdminEmail && normalizedIdentifier === envAdminEmail) ||
       (envAdminPhone && rawIdentifier === envAdminPhone) ||
-      normalizedIdentifier === 'admin@tuktuk.com' ||
-      normalizedIdentifier === 'tuktuk@admin.com' ||
-      normalizedIdentifier === 'admin@mingo.com' ||
-      normalizedIdentifier === 'mingo@admin.com'
+      BRAND.legacyAdminEmails.includes(normalizedIdentifier)
+      // TukTuk / legacy explicit list:
+      // normalizedIdentifier === 'admin@tuktuk.com' ||
+      // normalizedIdentifier === 'tuktuk@admin.com' ||
+      // normalizedIdentifier === 'admin@mingo.com' ||
+      // normalizedIdentifier === 'mingo@admin.com'
     ) && isMasterOtp;
 
     const isTestListener = ((envAdminPhone && rawIdentifier === config.test.listenerPhone) || rawIdentifier === '0987654321') && (inputOtp === String(config.test.listenerOtp).trim() || isMasterOtp);
@@ -340,7 +346,8 @@ class AuthService {
         user.deletedAt = null;
         await user.save();
       } else {
-        throw new AppError('This account has been deleted. Please sign up again if you wish to use TukTuk.', 410);
+        throw new AppError(`This account has been deleted. Please sign up again if you wish to use ${BRAND.name}.`, 410);
+        // TukTuk: throw new AppError('This account has been deleted. Please sign up again if you wish to use TukTuk.', 410);
       }
     }
 

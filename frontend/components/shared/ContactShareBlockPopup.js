@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Animated } from 'react-native
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ms, s, vs } from '../../utils/responsive';
+import { BRAND } from '../../utils/brand';
 
 /**
  * ContactShareBlockPopup
@@ -62,8 +63,13 @@ export default function ContactShareBlockPopup({
           <Text style={st.description}>
             For your safety, phone numbers and other contact details can't be sent in chat.{' '}
             {hasContactIntent
+              ? `Please keep all conversations on ${BRAND.name}.`
+              : `Please keep the conversation on ${BRAND.name}.`}
+            {/* TukTuk:
+            {hasContactIntent
               ? 'Please keep all conversations on TukTuk.'
               : 'Please keep the conversation on TukTuk.'}
+            */}
           </Text>
 
           {/* Masked number preview */}
