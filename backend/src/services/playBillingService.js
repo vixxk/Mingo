@@ -65,12 +65,11 @@ class PlayBillingService {
       throw new Error('Google Play service-account credentials are not configured');
     }
 
-    const auth = new google.auth.JWT(
+    const auth = new google.auth.JWT({
       email,
-      null,
-      privateKey,
-      ['https://www.googleapis.com/auth/androidpublisher']
-    );
+      key: privateKey,
+      scopes: ['https://www.googleapis.com/auth/androidpublisher'],
+    });
 
     return google.androidpublisher({
       version: 'v3',

@@ -96,7 +96,7 @@
       },
       "edgeToEdgeEnabled": false,
       "package": "com.talkmingo.app",
-      "versionCode": 5,
+      "versionCode": 13,
       "googleServicesFile": "./google-services.json",
       "permissions": [
         "com.android.vending.BILLING",
