@@ -155,9 +155,18 @@ const listenerSchema = new mongoose.Schema(
       default: ['#3B82F6', '#8B5CF6'],
     },
 
-    // Admin-uploaded documents (any file type, stored in S3)
+    // Verification & admin-uploaded documents (images/PDFs/files stored in S3)
     documents: [
       {
+        docType: {
+          type: String,
+          enum: ['aadhar', 'pan', 'voter', 'other'],
+          default: 'other',
+        },
+        label: {
+          type: String,
+          default: '',
+        },
         fileName: {
           type: String,
           default: '',
@@ -184,6 +193,22 @@ const listenerSchema = new mongoose.Schema(
         },
       },
     ],
+    legalDisclaimerAccepted: {
+      type: Boolean,
+      default: false,
+    },
+    legalDisclaimerAcceptedAt: {
+      type: Date,
+      default: null,
+    },
+    submittedAt: {
+      type: Date,
+      default: Date.now,
+    },
+    rejectionReason: {
+      type: String,
+      default: '',
+    },
 
     // ─── Public Profile ───────────────────────────────────────
     publicProfile: {

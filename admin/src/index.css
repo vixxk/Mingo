@@ -1130,8 +1130,55 @@
   .listener-docs-box {
     max-width: 100% !important;
     border-radius: var(--radius-xl) var(--radius-xl) 0 0 !important;
-    padding: 20px 16px !important;
-    max-height: 80vh !important;
+    padding: clamp(14px, 4vw, 20px) clamp(12px, 3.5vw, 16px) !important;
+    max-height: 85vh !important;
+  }
+
+  /* Listener detail modal mobile sizing */
+  .listener-modal-box {
+    padding: clamp(14px, 4vw, 20px) !important;
+    max-height: 88vh !important;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0 !important;
+  }
+  .listener-stats-row {
+    gap: clamp(4px, 1.5vw, 8px) !important;
+  }
+  .listener-stat-card {
+    padding: clamp(8px, 2.2vw, 12px) 4px !important;
+    border-radius: 12px !important;
+  }
+  .listener-stat-value {
+    font-size: clamp(14px, 4vw, 18px) !important;
+  }
+  .listener-detail-row {
+    padding: 9px 12px !important;
+    gap: 8px !important;
+  }
+  .listener-action-row {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+  .listener-action-row > button {
+    min-width: calc(50% - 4px) !important;
+    padding: 11px 8px !important;
+    font-size: clamp(12px, 3.2vw, 14px) !important;
+  }
+  .kyc-docs-grid {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+  .doc-preview-overlay {
+    padding: clamp(8px, 2.5vw, 16px) !important;
+  }
+  .doc-preview-box {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 90vh !important;
+    border-radius: 16px !important;
+    padding: clamp(12px, 3.5vw, 16px) !important;
+  }
+  .doc-preview-frame {
+    height: 58vh !important;
   }
 
   /* Toast fits screen width */

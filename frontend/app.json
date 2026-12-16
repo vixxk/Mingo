@@ -45,6 +45,7 @@
             ],
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
+            "extraProguardRules": "-keep class com.margelo.nitro.** { *; }",
             "packagingOptions": {
               "exclude": [
                 "**/libagora_spatial_audio_extension.so",

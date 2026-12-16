@@ -532,6 +532,9 @@ class AdminController {
         age: calculateAge(l.userId?.dob),
         isOnline: l.isOnline,
         introAudioUrl: l.introAudioUrl,
+        documents: l.documents || [],
+        legalDisclaimerAccepted: !!l.legalDisclaimerAccepted,
+        rejectionReason: l.rejectionReason || '',
         audioCalls: l.audioCalls || 0,
         videoCalls: l.videoCalls || 0,
         isDeleted: l.userId?.isDeleted || false,
@@ -551,6 +554,7 @@ class AdminController {
       if (!listener) throw new AppError('Listener not found', 404);
 
       listener.status = 'approved';
+      listener.rejectionReason = '';
       await listener.save();
 
       if (listener.userId) {
@@ -585,19 +589,23 @@ class AdminController {
       const listener = await Listener.findById(req.params.id);
       if (!listener) throw new AppError('Listener not found', 404);
 
+      const customReason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
       listener.status = 'rejected';
+      listener.rejectionReason = customReason;
       await listener.save();
 
       if (listener.userId) {
         await User.findByIdAndUpdate(listener.userId, { role: 'USER' });
         const user = await User.findById(listener.userId);
-        if (user && user.pushToken) {
-          const reason = req.body.reason || 'Your listener application was not approved at this time.';
-          await sendListenerRejectionNotification(user.pushToken, reason);
+        const notifyReason = customReason || 'Your listener application was not approved at this time.';
+        if (user) {
+          if (user.pushToken) {
+            await sendListenerRejectionNotification(user.pushToken, notifyReason);
+          }
           await Notification.create({
             recipient: user._id,
             title: 'Application Update ⚠️',
-            body: reason,
+            body: notifyReason,
             type: 'system',
           });
         }
@@ -605,7 +613,7 @@ class AdminController {
 
       await ActivityLog.create({
         user: 'Admin',
-        action: `Rejected listener application`,
+        action: customReason ? `Rejected listener application (${customReason})` : `Rejected listener application`,
         type: 'admin',
         icon: 'close-circle',
         color: '#EF4444',
@@ -746,6 +754,10 @@ class AdminController {
         lastActive: user.lastActive || listener.updatedAt,
         joinedDate: listener.createdAt,
         profileImage: listener.profileImage,
+        documents: listener.documents || [],
+        legalDisclaimerAccepted: !!listener.legalDisclaimerAccepted,
+        legalDisclaimerAcceptedAt: listener.legalDisclaimerAcceptedAt || null,
+        rejectionReason: listener.rejectionReason || '',
       };
 
       return ApiResponse.success(res, detail, 'Listener detail retrieved');
@@ -787,13 +799,18 @@ class AdminController {
       const listener = await Listener.findById(req.params.id);
       if (!listener) throw new AppError('Listener not found', 404);
 
-      const { fileName, fileUrl, fileType, size } = req.body;
+      const { fileName, fileUrl, fileType, size, docType, label } = req.body;
       if (!fileName || !fileUrl) {
         throw new AppError('fileName and fileUrl are required', 400);
       }
 
+      const ALLOWED_DOC_TYPES = ['aadhar', 'pan', 'voter', 'other'];
+      const normalizedDocType = ALLOWED_DOC_TYPES.includes(docType) ? docType : 'other';
+
       listener.documents = listener.documents || [];
       listener.documents.push({
+        docType: normalizedDocType,
+        label: label || '',
         fileName,
         fileUrl,
         fileType: fileType || 'application/octet-stream',

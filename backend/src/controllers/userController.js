@@ -131,8 +131,54 @@ class UserController {
 
   static async applyAsListener(req, res, next) {
     try {
-      const { displayName, bio, audioEnabled, videoEnabled, introAudioUrl } = req.body;
-      
+      const {
+        displayName,
+        bio,
+        audioEnabled,
+        videoEnabled,
+        introAudioUrl,
+        documents,
+        legalDisclaimerAccepted,
+      } = req.body;
+
+      const DOC_LABELS = {
+        aadhar: 'Aadhar Card',
+        pan: 'PAN Card',
+        voter: 'Voter Card',
+      };
+
+      const normalizedDocs = [];
+      if (Array.isArray(documents)) {
+        const seenTypes = new Set();
+        for (const doc of documents) {
+          if (!doc || typeof doc !== 'object') continue;
+          const docType = String(doc.docType || '').toLowerCase().trim();
+          const fileUrl = typeof doc.fileUrl === 'string' ? doc.fileUrl.trim() : '';
+          if (!DOC_LABELS[docType] || !fileUrl || seenTypes.has(docType)) continue;
+          seenTypes.add(docType);
+          normalizedDocs.push({
+            docType,
+            label: DOC_LABELS[docType],
+            fileName: String(doc.fileName || `${docType}`).trim(),
+            fileUrl,
+            fileType: String(doc.fileType || 'application/octet-stream').trim(),
+            size: Number(doc.size) || 0,
+            uploadedBy: 'Applicant',
+            uploadedAt: new Date(),
+          });
+        }
+      }
+
+      const hasAadhar = normalizedDocs.some((d) => d.docType === 'aadhar');
+      const hasPan = normalizedDocs.some((d) => d.docType === 'pan');
+      if (!hasAadhar || !hasPan) {
+        throw new AppError('Aadhar Card and PAN Card documents are required', 400);
+      }
+
+      if (legalDisclaimerAccepted !== true) {
+        throw new AppError('You must confirm legal responsibility for the uploaded documents before submitting', 400);
+      }
+
       const existing = await Listener.findOne({ userId: req.user.id });
       if (existing) {
         if (existing.status === 'approved') {
@@ -149,6 +195,14 @@ class UserController {
         if (introAudioUrl) {
           existing.introAudioUrl = introAudioUrl;
         }
+        const preservedAdminDocs = (existing.documents || []).filter(
+          (d) => !DOC_LABELS[d.docType] && d.uploadedBy !== 'Applicant'
+        );
+        existing.documents = [...preservedAdminDocs, ...normalizedDocs];
+        existing.legalDisclaimerAccepted = true;
+        existing.legalDisclaimerAcceptedAt = new Date();
+        existing.submittedAt = new Date();
+        existing.rejectionReason = '';
         await existing.save();
         return ApiResponse.success(res, existing, 'Application resubmitted');
       }
@@ -164,6 +218,11 @@ class UserController {
         audioEnabled: audioEnabled !== false,
         videoEnabled: videoEnabled === true,
         introAudioUrl,
+        documents: normalizedDocs,
+        legalDisclaimerAccepted: true,
+        legalDisclaimerAcceptedAt: new Date(),
+        submittedAt: new Date(),
+        rejectionReason: '',
         status: 'pending',
       });
 
@@ -175,13 +234,16 @@ class UserController {
 
   static async getUploadUrl(req, res, next) {
     try {
-      const { fileType, extension } = req.body;
+      const { fileType, extension, folder } = req.body;
       if (!fileType || !extension) {
         throw new AppError('File type and extension are required', 400);
       }
+      const allowedFolders = new Set(['listener_intros', 'listener_documents']);
+      const targetFolder = allowedFolders.has(folder) ? folder : 'listener_intros';
+      const safeExt = String(extension).toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
       const { generateUploadUrl } = require('../utils/s3');
-      const { uploadUrl, fileUrl } = await generateUploadUrl(fileType, extension);
-      
+      const { uploadUrl, fileUrl } = await generateUploadUrl(fileType, safeExt, targetFolder);
+
       return ApiResponse.success(res, { uploadUrl, fileUrl }, 'Upload URL generated');
     } catch (err) {
       next(err);

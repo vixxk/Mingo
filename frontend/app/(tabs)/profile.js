@@ -188,6 +188,10 @@ export default function ProfileScreen() {
           const meRes = await authAPI.me();
           if (meRes?.data) {
             listenerStatus = meRes.data.listener?.status || listenerStatus;
+            await AsyncStorage.setItem('user', JSON.stringify(meRes.data));
+            if (meRes.data.listener?.status) {
+              await AsyncStorage.setItem('listenerStatus', meRes.data.listener.status);
+            }
           }
         } catch (e) {}
         if (listenerStatus === 'approved') {

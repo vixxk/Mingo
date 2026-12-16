@@ -24,6 +24,7 @@ import RaiseIssuePopup from '../../components/shared/RaiseIssuePopup';
 import LogoutPopup from '../../components/shared/LogoutPopup';
 import DeleteAccountPopup from '../../components/shared/DeleteAccountPopup';
 import ConfirmSwitchRolePopup from '../../components/shared/ConfirmSwitchRolePopup';
+import ListenerDocumentsModal from '../../components/shared/ListenerDocumentsModal';
 import { restartApp } from '../../utils/restartApp';
 import { BRAND } from '../../utils/brand';
 
@@ -34,6 +35,7 @@ const MENU_ITEMS = [
   { id: '5', label: 'Help & Support', icon: 'headset-outline', route: '/help-support' },
   { id: '7', label: 'Raise an Issue', icon: 'flag-outline', action: 'issue' },
   { id: '8', label: 'Edit Public Profile', icon: 'id-card-outline', route: '/(listener)/edit-public-profile' },
+  { id: '18', label: 'Show Documents', icon: 'folder-open-outline', action: 'documents' },
   { id: '13', label: 'Become a User', icon: 'people-outline', action: 'become-user' },
   { id: '14', label: 'Blocked Users', icon: 'ban-outline', route: '/blocked-users' },
   { id: '6', label: 'Account Settings', icon: 'person-outline', route: '/edit-profile?from=listener' },
@@ -66,6 +68,7 @@ export default function ListenerProfileScreen() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [showSwitchRolePopup, setShowSwitchRolePopup] = useState(false);
   const [isSwitching, setIsSwitching] = useState(false);
+  const [showDocsModal, setShowDocsModal] = useState(false);
   const [userAvatar, setUserAvatar] = useState(null);
   const [username, setUsername] = useState('Listener');
   const [joinDate, setJoinDate] = useState('Member');
@@ -174,6 +177,8 @@ export default function ListenerProfileScreen() {
       setShowDeletePopup(true);
     } else if (item.action === 'become-user') {
       setShowSwitchRolePopup(true);
+    } else if (item.action === 'documents') {
+      setShowDocsModal(true);
     } else if (item.route) {
       router.push(item.route);
     }
@@ -362,6 +367,10 @@ export default function ListenerProfileScreen() {
         onConfirm={() => {
           setShowDeletePopup(false);
         }}
+      />
+      <ListenerDocumentsModal
+        visible={showDocsModal}
+        onClose={() => setShowDocsModal(false)}
       />
     </View>
   );

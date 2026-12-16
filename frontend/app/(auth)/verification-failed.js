@@ -8,6 +8,7 @@ import {
   Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
@@ -15,14 +16,38 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import ToastNotification from '../../components/shared/ToastNotification';
 import { ms, s, vs, SCREEN_WIDTH, SCREEN_HEIGHT } from '../../utils/responsive';
 import { BRAND } from '../../utils/brand';
+import { authAPI } from '../../utils/api';
 
 export default function VerificationFailedScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [toast, setToast] = useState({ visible: false, message: '', type: 'success' });
+  const [rejectionReason, setRejectionReason] = useState('');
 
   useEffect(() => {
     setToast({ visible: true, message: 'Your application was not approved.', type: 'error' });
+
+    const loadReason = async () => {
+      try {
+        const userStr = await AsyncStorage.getItem('user');
+        if (userStr) {
+          const parsed = JSON.parse(userStr);
+          const storedReason = (parsed?.listener?.rejectionReason || '').trim();
+          if (storedReason) setRejectionReason(storedReason);
+        }
+      } catch {}
+
+      try {
+        const res = await authAPI.me();
+        if (res?.data) {
+          await AsyncStorage.setItem('user', JSON.stringify(res.data));
+          const liveReason = (res.data.listener?.rejectionReason || '').trim();
+          setRejectionReason(liveReason);
+        }
+      } catch {}
+    };
+
+    loadReason();
   }, []);
 
   const handleBecomeUser = async () => {
@@ -87,12 +112,21 @@ export default function VerificationFailedScreen() {
         <View style={styles.textContainer}>
           <Text style={styles.heading}>Verification failed</Text>
           <Text style={styles.subtitle}>
-            Unable to verify as per policy. You can try again after 15 days.
+            Your listener application could not be verified at this time. Please review your details and documents, then try again.
           </Text>
+          {rejectionReason ? (
+            <View style={styles.reasonCard}>
+              <View style={styles.reasonHeader}>
+                <Ionicons name="alert-circle-outline" size={ms(15)} color="#FCA5A5" />
+                <Text style={styles.reasonLabel}>Rejection Reason</Text>
+              </View>
+              <Text style={styles.reasonText}>{rejectionReason}</Text>
+            </View>
+          ) : null}
         </View>
 
         {/* Custom Glowing Sad Face Vector Graphic */}
-        <View style={styles.graphicContainer}>
+        <View style={[styles.graphicContainer, rejectionReason && styles.graphicContainerCompact]}>
           <LinearGradient
             colors={['#EC4899', '#D946EF', '#8B5CF6']}
             start={{ x: 0, y: 0 }}
@@ -208,6 +242,34 @@ const styles = StyleSheet.create({
     textAlign: 'left',
     lineHeight: ms(22),
   },
+  reasonCard: {
+    width: '100%',
+    marginTop: vs(14),
+    padding: s(14),
+    borderRadius: ms(14),
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.3)',
+  },
+  reasonHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: s(6),
+    marginBottom: vs(5),
+  },
+  reasonLabel: {
+    fontSize: ms(11),
+    color: '#FCA5A5',
+    fontFamily: 'Inter_700Bold',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  reasonText: {
+    fontSize: ms(13.5, 0.3),
+    color: '#FEE2E2',
+    fontFamily: 'Inter_500Medium',
+    lineHeight: ms(20),
+  },
   graphicContainer: {
     width: SCREEN_WIDTH * 0.72,
     height: SCREEN_WIDTH * 0.72,
@@ -220,6 +282,12 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.45,
     shadowRadius: 24,
     elevation: 10,
+  },
+  graphicContainerCompact: {
+    width: SCREEN_WIDTH * 0.56,
+    height: SCREEN_WIDTH * 0.56,
+    borderRadius: (SCREEN_WIDTH * 0.56) / 2,
+    marginVertical: vs(22),
   },
   sadFaceCircle: {
     width: '100%',

@@ -21,7 +21,7 @@ import {
   setAudioModeAsync, 
   RecordingPresets, 
   createAudioPlayer,
-  AudioModule 
+  useAudioRecorder,
 } from 'expo-audio';
 import { ms, s, vs, hp, wp, SCREEN_HEIGHT, SCREEN_WIDTH } from '../../utils/responsive';
 import { BRAND } from '../../utils/brand';
@@ -228,7 +228,6 @@ export default function VoiceVerificationScreen() {
   const [showRecordingPanel, setShowRecordingPanel] = useState(false);
   const [showPlaybackPanel, setShowPlaybackPanel] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
-  const [recordingInstance, setRecordingInstance] = useState(null);
   const [recordingDuration, setRecordingDuration] = useState(0);
   const [recordingUri, setRecordingUri] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -236,21 +235,28 @@ export default function VoiceVerificationScreen() {
   const [showShortWarning, setShowShortWarning] = useState(false);
   const [hasSubmitted, setHasSubmitted] = useState(false);
 
+  const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const panelSlideAnim = useRef(new Animated.Value(1)).current;
   const overlayOpacity = useRef(new Animated.Value(0)).current;
   const timerRef = useRef(null);
   const durationRef = useRef(0);
+  const isRecordingRef = useRef(false);
+  const soundInstanceRef = useRef(null);
 
   const activeSample = languageSamples.find((l) => l.language === selectedLanguage);
   const sentence = activeSample ? activeSample.text : languageSamples[0].text;
 
   useEffect(() => {
     return () => {
-      if (recordingInstance) recordingInstance.stopAndUnloadAsync();
-      if (soundInstance) soundInstance.unloadAsync();
+      if (isRecordingRef.current) audioRecorder.stop().catch(() => {});
+      if (soundInstanceRef.current) {
+        soundInstanceRef.current.pause?.();
+        soundInstanceRef.current.remove?.();
+        soundInstanceRef.current = null;
+      }
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, []);
+  }, [audioRecorder]);
 
   const formatTime = (ms) => {
     const s = Math.floor(ms / 1000);
@@ -258,14 +264,14 @@ export default function VoiceVerificationScreen() {
   };
 
   const startRecording = useCallback(async () => {
+    if (isRecordingRef.current) return;
     try {
       const { granted } = await requestRecordingPermissionsAsync();
       if (!granted) return;
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, shouldPlayInBackground: true });
-      const rec = new AudioModule.AudioRecorder(RecordingPresets.HIGH_QUALITY);
-      await rec.prepareToRecordAsync();
-      rec.record();
-      setRecordingInstance(rec);
+      await audioRecorder.prepareToRecordAsync(RecordingPresets.HIGH_QUALITY);
+      audioRecorder.record();
+      isRecordingRef.current = true;
       setIsRecording(true);
       durationRef.current = 0;
       setRecordingDuration(0);
@@ -273,22 +279,23 @@ export default function VoiceVerificationScreen() {
       if (Platform.OS !== 'web') Vibration.vibrate(50);
       timerRef.current = setInterval(() => { durationRef.current += 100; setRecordingDuration(durationRef.current); }, 100);
     } catch (err) {
+      isRecordingRef.current = false;
       console.error('Failed to start recording:', err);
       Alert.alert('Error', 'Could not start recording. Please check microphone permissions.');
     }
-  }, []);
+  }, [audioRecorder]);
 
   const stopRecording = useCallback(async () => {
-    if (!recordingInstance) return;
+    if (!isRecordingRef.current) return;
     try {
-      await recordingInstance.stop();
-      setRecordingUri(recordingInstance.uri);
+      await audioRecorder.stop();
+      setRecordingUri(audioRecorder.uri);
+      isRecordingRef.current = false;
       setIsRecording(false);
-      setRecordingInstance(null);
       if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
       if (Platform.OS !== 'web') Vibration.vibrate(30);
     } catch (err) { console.error('Failed to stop recording:', err); }
-  }, [recordingInstance]);
+  }, [audioRecorder]);
 
   const transitionToPlayback = useCallback(() => {
     Animated.parallel([
@@ -327,6 +334,7 @@ export default function VoiceVerificationScreen() {
         soundInstance.remove?.();
       }
       const player = createAudioPlayer({ uri: recordingUri });
+      soundInstanceRef.current = player;
       setSoundInstance(player);
       setIsPlaying(true);
       player.play();
@@ -349,6 +357,7 @@ export default function VoiceVerificationScreen() {
     if (soundInstance) {
       soundInstance.pause();
       soundInstance.remove?.();
+      soundInstanceRef.current = null;
       setSoundInstance(null);
     }
     setIsPlaying(false);
@@ -370,7 +379,12 @@ export default function VoiceVerificationScreen() {
 
   const handleSubmit = useCallback(async () => {
     setHasSubmitted(true);
-    if (soundInstance) { await soundInstance.unloadAsync(); setSoundInstance(null); }
+    if (soundInstance) {
+      soundInstance.pause?.();
+      soundInstance.remove?.();
+      soundInstanceRef.current = null;
+      setSoundInstance(null);
+    }
     Animated.parallel([
       Animated.timing(panelSlideAnim, { toValue: 1, duration: 300, useNativeDriver: true }),
       Animated.timing(overlayOpacity, { toValue: 0, duration: 300, useNativeDriver: true }),

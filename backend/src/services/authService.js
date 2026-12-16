@@ -378,6 +378,10 @@ class AuthService {
           totalSessions: listenerData.totalSessions,
           audioEnabled: listenerData.audioEnabled,
           videoEnabled: listenerData.videoEnabled,
+          submittedAt: listenerData.submittedAt || listenerData.updatedAt || listenerData.createdAt,
+          createdAt: listenerData.createdAt,
+          updatedAt: listenerData.updatedAt,
+          rejectionReason: listenerData.rejectionReason || '',
         } : undefined,
       },
       token,
@@ -424,6 +428,10 @@ class AuthService {
             todayEarnings: listenerProfile.todayEarnings,
             todayAudioCalls: listenerProfile.todayAudioCalls,
             todayVideoCalls: listenerProfile.todayVideoCalls,
+            submittedAt: listenerProfile.submittedAt || listenerProfile.updatedAt || listenerProfile.createdAt,
+            createdAt: listenerProfile.createdAt,
+            updatedAt: listenerProfile.updatedAt,
+            rejectionReason: listenerProfile.rejectionReason || '',
           }
         : undefined,
     };

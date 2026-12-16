@@ -12,6 +12,7 @@ router.post('/heartbeat', authenticate, authorize('LISTENER'), ListenerControlle
 
 // Listener own profile management
 router.get('/my-profile', authenticate, authorize('LISTENER'), ListenerController.getMyProfile);
+router.get('/documents', authenticate, authorize('LISTENER'), ListenerController.getMyDocuments);
 router.patch('/public-profile', authenticate, authorize('LISTENER'), ListenerController.updatePublicProfile);
 router.patch('/update-settings', authenticate, authorize('LISTENER'), ListenerController.updateSettings);
 router.post('/public-profile/submit', authenticate, authorize('LISTENER'), ListenerController.submitProfileForApproval);

@@ -347,7 +347,7 @@ export default function Listeners() {
                   </span>
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2, flexWrap: 'wrap' }}>
                     <span className="list-item-name" style={{ color: '#fff', fontSize: 15, fontWeight: 700 }}>{listener.name || 'Unknown'}</span>
                     {tags.map(t => (
                       <span key={t.label} className="list-item-tag" style={{
@@ -357,6 +357,15 @@ export default function Listeners() {
                         {t.label}
                       </span>
                     ))}
+                    {Array.isArray(listener.documents) && listener.documents.length > 0 && (
+                      <span className="list-item-tag" style={{
+                        color: '#60A5FA', fontSize: 10, fontWeight: 700, padding: '1px 6px',
+                        borderRadius: 10, backgroundColor: 'rgba(96, 165, 250, 0.14)',
+                        border: '1px solid rgba(96, 165, 250, 0.25)',
+                      }}>
+                        {listener.documents.length} {listener.documents.length === 1 ? 'Doc' : 'Docs'}
+                      </span>
+                    )}
                   </div>
                   <span className="list-item-detail" style={{ color: 'var(--text-muted)', fontSize: 13 }}>{listener.phone || '—'}</span>
                   {listener.skills && listener.skills.length > 0 && (

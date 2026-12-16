@@ -270,6 +270,10 @@ export const listenerAPI = {
     return apiRequest('/listener/my-profile');
   },
 
+  getDocuments: async () => {
+    return apiRequest('/listener/documents');
+  },
+
   getEarningsStats: async (params = {}) => {
     const query = params?.sync ? '?sync=true' : '';
     return apiRequest(`/listener/earnings-stats${query}`);
@@ -416,10 +420,10 @@ export const userAPI = {
     });
   },
 
-  getUploadUrl: async (fileType, extension) => {
+  getUploadUrl: async (fileType, extension, folder) => {
     return apiRequest('/user/get-upload-url', {
       method: 'POST',
-      body: JSON.stringify({ fileType, extension }),
+      body: JSON.stringify(folder ? { fileType, extension, folder } : { fileType, extension }),
     });
   },
 

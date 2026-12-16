@@ -7,9 +7,11 @@ import {
   IoTimeOutline, IoStar, IoShieldCheckmark, IoMic,
   IoPlay, IoPause, IoEllipsisVertical, IoDownload,
   IoDocumentText, IoCloudUploadOutline, IoFolderOpenOutline,
-  IoCashOutline, IoArrowForward,
+  IoCashOutline, IoArrowForward, IoEyeOutline, IoOpenOutline,
+  IoImageOutline,
 } from 'react-icons/io5'
 import { adminAPI } from '../../utils/api'
+import { decodeAmrUrlToWavBlobUrl } from '../../utils/audioDecoder'
 import ToastNotification from '../shared/ToastNotification'
 import BlockedListModal from './BlockedListModal'
 
@@ -30,6 +32,33 @@ const STATUS_MAP = {
   banned: { label: 'Banned', color: '#EF4444', bg: '#1A0B0B' },
   deleted: { label: 'Deleted', color: '#6B7280', bg: '#141414' },
   bestChoice: { label: 'Best Choice', color: '#A855F7', bg: '#1A0B2E' },
+}
+
+const DOC_BADGE_MAP = {
+  aadhar: { label: 'Aadhar Card', color: '#60A5FA', bg: 'rgba(96,165,250,0.14)' },
+  pan: { label: 'PAN Card', color: '#A78BFA', bg: 'rgba(167,139,250,0.14)' },
+  voter: { label: 'Voter Card', color: '#34D399', bg: 'rgba(52,211,153,0.14)' },
+  other: { label: 'Document', color: '#9CA3AF', bg: 'rgba(156,163,175,0.12)' },
+}
+
+function getDocMeta(doc) {
+  const conf = DOC_BADGE_MAP[doc?.docType] || DOC_BADGE_MAP.other
+  return {
+    ...conf,
+    label: doc?.label || conf.label,
+  }
+}
+
+function isImageDoc(doc) {
+  const type = String(doc?.fileType || '').toLowerCase()
+  const target = `${doc?.fileName || ''} ${doc?.fileUrl || ''}`.toLowerCase()
+  return type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp)(\?|$)/i.test(target)
+}
+
+function isPdfDoc(doc) {
+  const type = String(doc?.fileType || '').toLowerCase()
+  const target = `${doc?.fileName || ''} ${doc?.fileUrl || ''}`.toLowerCase()
+  return type === 'application/pdf' || /\.pdf(\?|$)/i.test(target)
 }
 
 function getListenerStatus(listener) {
@@ -80,32 +109,103 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [audioLoaded, setAudioLoaded] = useState(false)
+  const [audioDecoding, setAudioDecoding] = useState(false)
+  const [audioError, setAudioError] = useState(false)
+  const [audioSrc, setAudioSrc] = useState('')
   const [playbackRate, setPlaybackRate] = useState(1)
   const [menuOpen, setMenuOpen] = useState(false)
   const audioRef = useRef(null)
   const menuRef = useRef(null)
   const fileInputRef = useRef(null)
+  const objectUrlRef = useRef(null)
+  const audioRequestIdRef = useRef(0)
   const [showDocs, setShowDocs] = useState(false)
+  const [previewDoc, setPreviewDoc] = useState(null)
+  const [downloadingDocId, setDownloadingDocId] = useState(null)
+  const [rejectReason, setRejectReason] = useState('')
   const [documents, setDocuments] = useState([])
   const [docsLoading, setDocsLoading] = useState(false)
+  const [brokenImages, setBrokenImages] = useState({})
   const [uploadingDoc, setUploadingDoc] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(null)
   const [payouts, setPayouts] = useState([])
   const [payoutsSummary, setPayoutsSummary] = useState({ count: 0, totalPaid: 0, pending: 0, pendingAmount: 0 })
   const [payoutsLoading, setPayoutsLoading] = useState(false)
 
+  const revokeDecodedAudio = () => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current)
+      objectUrlRef.current = null
+    }
+  }
+
   useEffect(() => {
+    return () => {
+      revokeDecodedAudio()
+    }
+  }, [])
+
+  useEffect(() => {
+    audioRequestIdRef.current += 1
+    if (audioRef.current) {
+      audioRef.current.pause()
+    }
+    revokeDecodedAudio()
     if (listener) {
       setLocalListener(listener)
+      setDocuments(Array.isArray(listener.documents) ? listener.documents : [])
+      setBrokenImages({})
+      setPreviewDoc(null)
+      setShowDocs(false)
+      setRejectReason('')
       setPlaying(false)
       setCurrentTime(0)
       setDuration(0)
       setAudioLoaded(false)
+      setAudioDecoding(false)
+      setAudioError(false)
+      setAudioSrc(listener.introAudioUrl || '')
       setPlaybackRate(1)
       setMenuOpen(false)
       loadPayouts(listener)
+      loadDocumentsFor(listener)
     }
   }, [listener])
+
+  useEffect(() => {
+    if (!visible) {
+      audioRequestIdRef.current += 1
+      if (audioRef.current) {
+        audioRef.current.pause()
+      }
+      revokeDecodedAudio()
+      setPreviewDoc(null)
+      setShowDocs(false)
+      setPlaying(false)
+      setCurrentTime(0)
+      setDuration(0)
+      setAudioLoaded(false)
+      setAudioDecoding(false)
+      setAudioError(false)
+      setAudioSrc(listener?.introAudioUrl || '')
+    }
+  }, [visible, listener])
+
+  const loadDocumentsFor = async (target) => {
+    const listenerId = target?._id || target?.id
+    if (!listenerId) return
+    setDocsLoading(true)
+    try {
+      const res = await adminAPI.getListenerDocs(listenerId)
+      const data = res.data || res || {}
+      const list = Array.isArray(data.documents) ? data.documents : (Array.isArray(data) ? data : [])
+      setDocuments(list)
+    } catch {
+      // Keep any documents already provided on the listener detail payload
+    } finally {
+      setDocsLoading(false)
+    }
+  }
 
   const loadPayouts = async (target) => {
     const listenerId = target?._id || target?.id
@@ -168,6 +268,35 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
       if (isFinite(d) && d > 0) {
         setDuration(d)
         setAudioLoaded(true)
+        setAudioDecoding(false)
+        setAudioError(false)
+      }
+    }
+  }
+
+  const handleAudioError = async () => {
+    const rawUrl = localListener?.introAudioUrl
+    if (!rawUrl || audioSrc !== rawUrl) {
+      setAudioDecoding(false)
+      setAudioError(true)
+      return
+    }
+    const reqId = ++audioRequestIdRef.current
+    setAudioDecoding(true)
+    setAudioError(false)
+    try {
+      const blobUrl = await decodeAmrUrlToWavBlobUrl(rawUrl)
+      if (audioRequestIdRef.current !== reqId) {
+        URL.revokeObjectURL(blobUrl)
+        return
+      }
+      revokeDecodedAudio()
+      objectUrlRef.current = blobUrl
+      setAudioSrc(blobUrl)
+    } catch {
+      if (audioRequestIdRef.current === reqId) {
+        setAudioDecoding(false)
+        setAudioError(true)
       }
     }
   }
@@ -213,10 +342,15 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
   }
 
   const handleApprove = () => {
+    const hasAadhar = documents.some(d => d.docType === 'aadhar')
+    const hasPan = documents.some(d => d.docType === 'pan')
+    const kycNote = hasAadhar && hasPan
+      ? 'Aadhar Card and PAN Card are attached for verification.'
+      : 'Warning: Aadhar Card and/or PAN Card have not been uploaded.'
     setConfirmAction({
       type: 'approve',
       title: 'Approve Listener',
-      desc: `Approve ${l.name} as a listener? They will be able to accept calls.`,
+      desc: `Approve ${l.name} as a listener? They will be able to accept calls. ${kycNote}`,
       onConfirm: async () => {
         await adminAPI.approveListener(l._id || l.id)
         setLocalListener(prev => ({ ...prev, status: 'approved' }))
@@ -228,15 +362,18 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
   }
 
   const handleReject = () => {
+    setRejectReason('')
     setConfirmAction({
       type: 'reject',
       title: 'Reject Listener',
       desc: `Reject ${l.name}'s application to become a listener?`,
-      onConfirm: async () => {
-        await adminAPI.rejectListener(l._id || l.id)
-        setLocalListener(prev => ({ ...prev, status: 'rejected' }))
+      onConfirm: async (reasonText) => {
+        const cleanReason = reasonText?.trim() || ''
+        await adminAPI.rejectListener(l._id || l.id, cleanReason || undefined)
+        setLocalListener(prev => ({ ...prev, status: 'rejected', rejectionReason: cleanReason }))
         if (onRefresh) onRefresh()
         setConfirmAction(null)
+        setRejectReason('')
         setToast({ visible: true, message: 'Listener rejected', type: 'success' })
       },
     })
@@ -308,10 +445,11 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
   }
 
   const loadDocuments = async () => {
-    if (!l || !l._id) return
+    const listenerId = l?._id || l?.id
+    if (!listenerId) return
     setDocsLoading(true)
     try {
-      const res = await adminAPI.getListenerDocs(l._id)
+      const res = await adminAPI.getListenerDocs(listenerId)
       const data = res.data || res || {}
       setDocuments(Array.isArray(data.documents) ? data.documents : (Array.isArray(data) ? data : []))
     } catch {
@@ -326,14 +464,38 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
     await loadDocuments()
   }
 
+  const handleDownloadDoc = async (doc) => {
+    if (!doc?.fileUrl) return
+    const key = doc._id || doc.fileUrl
+    setDownloadingDocId(key)
+    try {
+      const response = await fetch(doc.fileUrl)
+      if (!response.ok) throw new Error('Download failed')
+      const blob = await response.blob()
+      const blobUrl = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = blobUrl
+      link.download = doc.fileName || `${getDocMeta(doc).label.toLowerCase().replace(/\s+/g, '-')}`
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
+    } catch {
+      window.open(doc.fileUrl, '_blank', 'noopener,noreferrer')
+    } finally {
+      setDownloadingDocId(null)
+    }
+  }
+
   const handleUploadDoc = async (file) => {
-    if (!file || !l || !l._id) return
+    const listenerId = l?._id || l?.id
+    if (!file || !listenerId) return
     const fileType = file.type || 'application/octet-stream'
     setUploadingDoc(true)
     setUploadProgress(0)
     try {
       // 1. Get presigned upload URL
-      const urlRes = await adminAPI.getListenerDocUploadUrl(l._id, {
+      const urlRes = await adminAPI.getListenerDocUploadUrl(listenerId, {
         fileName: file.name,
         fileType,
       })
@@ -349,7 +511,7 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
       if (!uploadRes.ok) throw new Error('Upload to storage failed')
 
       // 3. Save metadata
-      await adminAPI.addListenerDoc(l._id, {
+      await adminAPI.addListenerDoc(listenerId, {
         fileName: file.name,
         fileUrl: urlData.fileUrl,
         fileType,
@@ -374,11 +536,13 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
   }
 
   const handleDeleteDoc = async (doc) => {
-    if (!l || !l._id || !doc) return
+    const listenerId = l?._id || l?.id
+    if (!listenerId || !doc) return
     if (!window.confirm(`Delete "${doc.fileName}"? This cannot be undone.`)) return
     try {
-      await adminAPI.deleteListenerDoc(l._id, doc._id)
+      await adminAPI.deleteListenerDoc(listenerId, doc._id)
       setDocuments(prev => prev.filter(d => d._id !== doc._id))
+      if (previewDoc?._id === doc._id) setPreviewDoc(null)
       setToast({ visible: true, message: 'Document deleted', type: 'success' })
     } catch {
       setToast({ visible: true, message: 'Failed to delete document', type: 'error' })
@@ -490,17 +654,17 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
           </div>
 
           {/* Stats Row */}
-          <div style={{ display: 'flex', width: '100%', gap: 4, marginBottom: 16 }}>
+          <div className="listener-stats-row" style={{ display: 'flex', width: '100%', gap: 4, marginBottom: 16 }}>
             {[
               { label: 'Rating', value: l.avgRating != null ? `${l.avgRating.toFixed(1)} ⭐` : '—' },
               { label: 'Sessions', value: l.totalSessions ?? l.sessionCount ?? 0 },
               { label: 'Earnings', value: l.totalEarnings != null ? `₹${l.totalEarnings.toLocaleString('en-IN')}` : '—' },
             ].map((s, i) => (
-              <div key={i} style={{
+              <div key={i} className="listener-stat-card" style={{
                 flex: 1, textAlign: 'center', backgroundColor: 'var(--bg-tertiary)',
                 borderRadius: 16, padding: '12px 4px', border: '1px solid var(--border)',
               }}>
-                <div style={{
+                <div className="listener-stat-value" style={{
                   fontSize: 18, fontWeight: 800, color: 'var(--text-primary)',
                   fontFamily: 'var(--font-display)',
                 }}>
@@ -528,7 +692,7 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
               const Icon = item.icon
               return (
                 <div key={i}>
-                  <div style={{
+                  <div className="listener-detail-row" style={{
                     display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                     padding: '11px 16px',
                   }}>
@@ -593,9 +757,11 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
               </div>
               <audio
                 ref={audioRef}
-                src={l.introAudioUrl}
+                src={audioSrc || l.introAudioUrl}
                 onTimeUpdate={handleTimeUpdate}
                 onLoadedMetadata={handleLoadedMetadata}
+                onDurationChange={handleLoadedMetadata}
+                onError={handleAudioError}
                 onEnded={() => { setPlaying(false); setCurrentTime(0) }}
                 onPlay={() => { if (audioRef.current) audioRef.current.playbackRate = playbackRate }}
                 preload="metadata"
@@ -631,13 +797,17 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
                   }} />
                 </div>
                 <span style={{
-                  fontSize: 11, color: 'var(--text-muted)', fontWeight: 600,
+                  fontSize: 11, color: audioError ? '#EF4444' : 'var(--text-muted)', fontWeight: 600,
                   fontVariantNumeric: 'tabular-nums', flexShrink: 0, minWidth: 70,
                   textAlign: 'right',
                 }}>
                   {audioLoaded
                     ? `${formatTime(currentTime)} / ${formatTime(duration)}`
-                    : '--:-- / --:--'
+                    : audioDecoding
+                      ? 'Loading...'
+                      : audioError
+                        ? 'Unavailable'
+                        : '--:-- / --:--'
                   }
                 </span>
 
@@ -681,11 +851,15 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
                           </button>
                         ))}
                         <div style={{ height: 1, backgroundColor: 'var(--border)', margin: '4px 0' }} />
-                        <a href={l.introAudioUrl} download style={{
-                          width: '100%', display: 'flex', alignItems: 'center', gap: 8,
-                          padding: '7px 10px', borderRadius: 8, textDecoration: 'none',
-                          color: 'var(--text-secondary)', fontSize: 12, fontWeight: 500,
-                        }}>
+                        <a
+                          href={audioSrc || l.introAudioUrl}
+                          download={audioSrc && audioSrc !== l.introAudioUrl ? 'intro-audio.wav' : true}
+                          style={{
+                            width: '100%', display: 'flex', alignItems: 'center', gap: 8,
+                            padding: '7px 10px', borderRadius: 8, textDecoration: 'none',
+                            color: 'var(--text-secondary)', fontSize: 12, fontWeight: 500,
+                          }}
+                        >
                           <IoDownload size={14} />
                           Download
                         </a>
@@ -697,16 +871,56 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
             </div>
           )}
 
-          {/* Documents */}
+          {/* Documents & Verification */}
           <div style={{ width: '100%', marginBottom: 16 }}>
             <div style={{
               fontSize: 14, color: 'var(--text-secondary)', fontWeight: 700, marginBottom: 8,
-              display: 'flex', alignItems: 'center', gap: 6,
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6,
             }}>
-              <IoDocumentText size={16} />
-              Documents
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <IoDocumentText size={16} />
+                Verification Documents
+                {documents.length > 0 && (
+                  <span style={{
+                    fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 10,
+                    color: '#60A5FA', backgroundColor: 'rgba(96,165,250,0.14)', border: '1px solid rgba(96,165,250,0.28)',
+                  }}>
+                    {documents.length}
+                  </span>
+                )}
+              </span>
+              {l.legalDisclaimerAccepted && (
+                <span style={{
+                  fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 10,
+                  color: '#34D399', backgroundColor: 'rgba(52,211,153,0.12)', border: '1px solid rgba(52,211,153,0.25)',
+                }}>
+                  Legal Declaration Accepted
+                </span>
+              )}
             </div>
-            <div style={{ display: 'flex', gap: 8, width: '100%' }}>
+
+            {/* KYC Checklist Pills */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+              {[
+                { key: 'aadhar', label: 'Aadhar Card', required: true },
+                { key: 'pan', label: 'PAN Card', required: true },
+                { key: 'voter', label: 'Voter Card', required: false },
+              ].map((item) => {
+                const present = documents.some(d => d.docType === item.key)
+                const color = present ? '#34D399' : item.required ? '#F59E0B' : '#9CA3AF'
+                const bg = present ? 'rgba(52,211,153,0.12)' : item.required ? 'rgba(245,158,11,0.12)' : 'rgba(156,163,175,0.1)'
+                return (
+                  <span key={item.key} style={{
+                    fontSize: 10.5, fontWeight: 700, padding: '3px 9px', borderRadius: 10,
+                    color, backgroundColor: bg, border: `1px solid ${color}40`,
+                  }}>
+                    {item.label}: {present ? 'Uploaded' : 'Missing'}
+                  </span>
+                )
+              })}
+            </div>
+
+            <div className="listener-action-row" style={{ display: 'flex', gap: 8, width: '100%', marginBottom: documents.length > 0 ? 10 : 0 }}>
               <button onClick={() => fileInputRef.current && fileInputRef.current.click()} disabled={uploadingDoc}
                 style={{
                   flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
@@ -733,9 +947,134 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
                   backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)', fontSize: 13, fontWeight: 700,
                 }}>
                 <IoFolderOpenOutline size={17} />
-                Show Docs
+                Show Docs{documents.length > 0 ? ` (${documents.length})` : ''}
               </button>
             </div>
+
+            {/* Quick Inline Preview Cards for Submitted Docs */}
+            {documents.length > 0 && (
+              <div className="kyc-docs-grid" style={{
+                display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 8,
+              }}>
+                {documents.map((doc) => {
+                  const meta = getDocMeta(doc)
+                  const isImg = isImageDoc(doc)
+                  const isPdf = isPdfDoc(doc)
+                  const docKey = doc._id || doc.fileUrl
+                  const isDownloading = downloadingDocId === docKey
+                  return (
+                    <div key={docKey} style={{
+                      backgroundColor: 'var(--bg-tertiary)', borderRadius: 14,
+                      padding: 10, border: '1px solid var(--border)',
+                      display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0,
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                        <span style={{
+                          fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 8,
+                          color: meta.color, backgroundColor: meta.bg, border: `1px solid ${meta.color}33`,
+                        }}>
+                          {meta.label}
+                        </span>
+                        <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                          {doc.uploadedBy || 'Admin'}
+                        </span>
+                      </div>
+
+                      {isImg && !brokenImages[docKey] ? (
+                        <button
+                          onClick={() => setPreviewDoc(doc)}
+                          style={{
+                            width: '100%', height: 104, borderRadius: 10, overflow: 'hidden',
+                            backgroundColor: '#111', border: '1px solid var(--border)',
+                            padding: 0, cursor: 'pointer', position: 'relative',
+                          }}
+                          title="Click to preview"
+                        >
+                          <img
+                            src={doc.fileUrl}
+                            alt={doc.fileName}
+                            onError={() => setBrokenImages(prev => ({ ...prev, [docKey]: true }))}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                          />
+                        </button>
+                      ) : isImg ? (
+                        <button
+                          onClick={() => setPreviewDoc(doc)}
+                          style={{
+                            width: '100%', height: 64, borderRadius: 10,
+                            backgroundColor: 'rgba(239,68,68,0.08)',
+                            border: '1px solid rgba(239,68,68,0.25)',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                            cursor: 'pointer', color: '#F87171', fontSize: 11.5, fontWeight: 700,
+                          }}
+                        >
+                          <IoImageOutline size={18} />
+                          <span>Image unavailable</span>
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => setPreviewDoc(doc)}
+                          style={{
+                            width: '100%', height: 64, borderRadius: 10,
+                            backgroundColor: isPdf ? 'rgba(239,68,68,0.08)' : 'var(--bg-secondary)',
+                            border: `1px solid ${isPdf ? 'rgba(239,68,68,0.25)' : 'var(--border)'}`,
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                            cursor: 'pointer', color: isPdf ? '#F87171' : 'var(--text-secondary)',
+                            fontSize: 12, fontWeight: 700,
+                          }}
+                        >
+                          <IoDocumentText size={20} />
+                          <span>{isPdf ? 'PDF Document' : 'View File'}</span>
+                        </button>
+                      )}
+
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{
+                          fontSize: 12, color: 'var(--text-primary)', fontWeight: 600,
+                          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                        }} title={doc.fileName}>
+                          {doc.fileName}
+                        </div>
+                        <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
+                          {formatFileSize(doc.size)}{doc.uploadedAt ? ` · ${formatDocDate(doc.uploadedAt)}` : ''}
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button
+                          onClick={() => setPreviewDoc(doc)}
+                          style={{
+                            flex: 1, height: 32, borderRadius: 8,
+                            backgroundColor: 'var(--accent-light)', color: 'var(--accent)',
+                            border: 'none', fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4,
+                          }}
+                        >
+                          <IoEyeOutline size={14} />
+                          Show
+                        </button>
+                        <button
+                          onClick={() => handleDownloadDoc(doc)}
+                          disabled={isDownloading}
+                          style={{
+                            flex: 1, height: 32, borderRadius: 8,
+                            backgroundColor: 'var(--bg-secondary)', color: 'var(--text-secondary)',
+                            border: '1px solid var(--border)', fontSize: 11.5, fontWeight: 700,
+                            cursor: isDownloading ? 'default' : 'pointer',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4,
+                            opacity: isDownloading ? 0.6 : 1,
+                          }}
+                        >
+                          <IoDownload size={14} />
+                          {isDownloading ? '...' : 'Download'}
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
             <input ref={fileInputRef} type="file" style={{ display: 'none' }} onChange={handleFileInput} />
           </div>
 
@@ -860,7 +1199,7 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
           </div>
 
           {/* Action Buttons */}
-          <div style={{ display: 'flex', gap: 12, width: '100%' }}>
+          <div className="listener-action-row" style={{ display: 'flex', gap: 12, width: '100%' }}>
             <button onClick={handleToggleBan}
               style={{
                 flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
@@ -893,7 +1232,7 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
           </button>
 
           {/* Status-specific & Toggle actions */}
-          <div style={{ display: 'flex', gap: 8, width: '100%', marginTop: 8 }}>
+          <div className="listener-action-row" style={{ display: 'flex', gap: 8, width: '100%', marginTop: 8 }}>
             {(l.status === 'pending') && (
               <>
                 <button onClick={handleApprove}
@@ -918,7 +1257,7 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
             )}
           </div>
 
-          <div style={{ display: 'flex', gap: 8, width: '100%', marginTop: 8 }}>
+          <div className="listener-action-row" style={{ display: 'flex', gap: 8, width: '100%', marginTop: 8 }}>
             <button onClick={handleToggleVerified}
               style={{
                 flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
@@ -1025,9 +1364,9 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
           padding: '5%',
         }} onClick={() => setShowDocs(false)}>
           <div className="listener-docs-box" style={{
-            width: '100%', maxWidth: 420, backgroundColor: 'var(--bg-secondary)',
+            width: '100%', maxWidth: 500, backgroundColor: 'var(--bg-secondary)',
             borderRadius: 24, padding: '24px 20px', border: '1px solid var(--border)',
-            display: 'flex', flexDirection: 'column', maxHeight: '80vh',
+            display: 'flex', flexDirection: 'column', maxHeight: '82vh',
           }} onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1036,7 +1375,7 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
                   fontSize: 18, fontWeight: 800, color: 'var(--text-primary)',
                   fontFamily: 'var(--font-display)', margin: 0,
                 }}>
-                  Documents
+                  Documents ({documents.length})
                 </h3>
               </div>
               <button onClick={() => setShowDocs(false)} style={{
@@ -1063,50 +1402,110 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, overflowY: 'auto' }}>
-                {documents.map(doc => (
-                  <div key={doc._id} style={{
-                    display: 'flex', alignItems: 'center', gap: 10,
-                    backgroundColor: 'var(--bg-tertiary)', borderRadius: 14,
-                    padding: '10px 12px', border: '1px solid var(--border)',
-                  }}>
-                    <div style={{
-                      width: 36, height: 36, borderRadius: 10, flexShrink: 0,
-                      backgroundColor: 'var(--accent-light)', color: 'var(--accent)',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                {documents.map(doc => {
+                  const meta = getDocMeta(doc)
+                  const isImg = isImageDoc(doc)
+                  const docKey = doc._id || doc.fileUrl
+                  const isDownloading = downloadingDocId === docKey
+                  return (
+                    <div key={docKey} style={{
+                      display: 'flex', alignItems: 'center', gap: 10,
+                      backgroundColor: 'var(--bg-tertiary)', borderRadius: 14,
+                      padding: '10px 12px', border: '1px solid var(--border)',
                     }}>
-                      <IoDocumentText size={18} />
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{
-                        fontSize: 13, color: '#fff', fontWeight: 600,
-                        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                      }} title={doc.fileName}>
-                        {doc.fileName}
+                      {isImg && !brokenImages[docKey] ? (
+                        <button
+                          onClick={() => setPreviewDoc(doc)}
+                          style={{
+                            width: 44, height: 44, borderRadius: 10, flexShrink: 0,
+                            overflow: 'hidden', border: '1px solid var(--border)',
+                            padding: 0, cursor: 'pointer', backgroundColor: '#111',
+                          }}
+                          title="Preview image"
+                        >
+                          <img
+                            src={doc.fileUrl}
+                            alt={doc.fileName}
+                            onError={() => setBrokenImages(prev => ({ ...prev, [docKey]: true }))}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          />
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => setPreviewDoc(doc)}
+                          style={{
+                            width: 44, height: 44, borderRadius: 10, flexShrink: 0,
+                            backgroundColor: brokenImages[docKey] ? 'rgba(239,68,68,0.12)' : 'var(--accent-light)',
+                            color: brokenImages[docKey] ? '#F87171' : 'var(--accent)',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            border: 'none', cursor: 'pointer',
+                          }}
+                          title="Preview document"
+                        >
+                          {brokenImages[docKey] ? <IoImageOutline size={20} /> : <IoDocumentText size={20} />}
+                        </button>
+                      )}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2, flexWrap: 'wrap' }}>
+                          <span style={{
+                            fontSize: 9.5, fontWeight: 700, padding: '1px 7px', borderRadius: 8,
+                            color: meta.color, backgroundColor: meta.bg,
+                          }}>
+                            {meta.label}
+                          </span>
+                          <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                            {doc.uploadedBy || 'Admin'}
+                          </span>
+                        </div>
+                        <div style={{
+                          fontSize: 13, color: '#fff', fontWeight: 600,
+                          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                        }} title={doc.fileName}>
+                          {doc.fileName}
+                        </div>
+                        <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
+                          {formatFileSize(doc.size)}{doc.uploadedAt ? ` · ${formatDocDate(doc.uploadedAt)}` : ''}
+                        </div>
                       </div>
-                      <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
-                        {formatFileSize(doc.size)}{doc.uploadedAt ? ` · ${formatDocDate(doc.uploadedAt)}` : ''}
-                      </div>
+                      <button
+                        onClick={() => setPreviewDoc(doc)}
+                        title="Show document"
+                        style={{
+                          width: 32, height: 32, borderRadius: 8, flexShrink: 0,
+                          backgroundColor: 'var(--accent-light)', border: 'none',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          color: 'var(--accent)', cursor: 'pointer',
+                        }}
+                      >
+                        <IoEyeOutline size={16} />
+                      </button>
+                      <button
+                        onClick={() => handleDownloadDoc(doc)}
+                        disabled={isDownloading}
+                        title="Download document"
+                        style={{
+                          width: 32, height: 32, borderRadius: 8, flexShrink: 0,
+                          backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border)',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          color: 'var(--text-secondary)', cursor: isDownloading ? 'default' : 'pointer',
+                          opacity: isDownloading ? 0.6 : 1,
+                        }}
+                      >
+                        <IoDownload size={15} />
+                      </button>
+                      <button onClick={() => handleDeleteDoc(doc)}
+                        title="Delete document"
+                        style={{
+                          width: 32, height: 32, borderRadius: 8, flexShrink: 0,
+                          backgroundColor: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          color: '#EF4444', cursor: 'pointer',
+                        }}>
+                        <IoTrashOutline size={15} />
+                      </button>
                     </div>
-                    <a href={doc.fileUrl} target="_blank" rel="noreferrer" download
-                      style={{
-                        width: 32, height: 32, borderRadius: 8, flexShrink: 0,
-                        backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        color: 'var(--text-secondary)', cursor: 'pointer',
-                      }}>
-                      <IoDownload size={15} />
-                    </a>
-                    <button onClick={() => handleDeleteDoc(doc)}
-                      style={{
-                        width: 32, height: 32, borderRadius: 8, flexShrink: 0,
-                        backgroundColor: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        color: '#EF4444', cursor: 'pointer',
-                      }}>
-                      <IoTrashOutline size={15} />
-                    </button>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
 
@@ -1134,6 +1533,113 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
         </div>
       )}
 
+      {/* Document Preview Lightbox */}
+      {previewDoc && (
+        <div className="doc-preview-overlay" style={{
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.9)', zIndex: 1250,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          padding: '20px',
+        }} onClick={() => setPreviewDoc(null)}>
+          <div className="doc-preview-box" style={{
+            width: '100%', maxWidth: 760, maxHeight: '90vh',
+            backgroundColor: 'var(--bg-secondary)', borderRadius: 20,
+            padding: 20, border: '1px solid var(--border)',
+            display: 'flex', flexDirection: 'column', gap: 12,
+          }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{
+                    fontSize: 10.5, fontWeight: 700, padding: '2px 8px', borderRadius: 8,
+                    color: getDocMeta(previewDoc).color, backgroundColor: getDocMeta(previewDoc).bg,
+                  }}>
+                    {getDocMeta(previewDoc).label}
+                  </span>
+                  <span style={{
+                    fontSize: 14, fontWeight: 700, color: 'var(--text-primary)',
+                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                  }}>
+                    {previewDoc.fileName}
+                  </span>
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <a
+                  href={previewDoc.fileUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 5,
+                    padding: '7px 12px', borderRadius: 10,
+                    backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border)',
+                    color: 'var(--text-secondary)', fontSize: 12, fontWeight: 600,
+                  }}
+                >
+                  <IoOpenOutline size={14} />
+                  Open
+                </a>
+                <button
+                  onClick={() => handleDownloadDoc(previewDoc)}
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 5,
+                    padding: '7px 12px', borderRadius: 10,
+                    background: 'var(--accent-gradient)', border: 'none',
+                    color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                  }}
+                >
+                  <IoDownload size={14} />
+                  Download
+                </button>
+                <button onClick={() => setPreviewDoc(null)} style={{
+                  width: 32, height: 32, borderRadius: 16, backgroundColor: 'var(--bg-tertiary)',
+                  border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  cursor: 'pointer', color: 'var(--text-primary)',
+                }}>
+                  <IoClose size={18} />
+                </button>
+              </div>
+            </div>
+
+            <div style={{
+              flex: 1, minHeight: 240, maxHeight: '72vh',
+              backgroundColor: '#0B0B0B', borderRadius: 14,
+              border: '1px solid var(--border)', overflow: 'hidden',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>
+              {isImageDoc(previewDoc) && !brokenImages[previewDoc._id || previewDoc.fileUrl] ? (
+                <img
+                  src={previewDoc.fileUrl}
+                  alt={previewDoc.fileName}
+                  onError={() => {
+                    const k = previewDoc._id || previewDoc.fileUrl
+                    setBrokenImages(prev => ({ ...prev, [k]: true }))
+                  }}
+                  style={{ maxWidth: '100%', maxHeight: '70vh', objectFit: 'contain', display: 'block' }}
+                />
+              ) : isImageDoc(previewDoc) ? (
+                <div style={{ padding: 24, textAlign: 'center', color: '#F87171', fontSize: 13 }}>
+                  <IoImageOutline size={36} color="#F87171" style={{ marginBottom: 8 }} />
+                  <div>Uploaded image file is unreadable or corrupted. Re-upload or reject and ask the applicant to resubmit.</div>
+                </div>
+              ) : isPdfDoc(previewDoc) ? (
+                <iframe
+                  className="doc-preview-frame"
+                  src={previewDoc.fileUrl}
+                  title={previewDoc.fileName}
+                  style={{ width: '100%', height: '68vh', border: 'none', backgroundColor: '#fff' }}
+                />
+              ) : (
+                <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+                  <IoDocumentText size={36} color="var(--text-muted)" style={{ marginBottom: 8 }} />
+                  <div>Preview unavailable for this file type. Use Open or Download above.</div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Confirm Dialog */}
       {confirmAction && (
         <div style={{
@@ -1142,7 +1648,7 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           padding: '5%',
         }}>
-          <div style={{
+          <div className="confirm-dialog" style={{
             width: '100%', maxWidth: 400, backgroundColor: 'var(--bg-secondary)',
             borderRadius: 24, padding: '24px 24px', border: '1px solid var(--border)',
             display: 'flex', flexDirection: 'column', alignItems: 'center',
@@ -1171,18 +1677,31 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
             }}>
               {confirmAction.title}
             </h3>
-            <p style={{ fontSize: 13, color: 'var(--text-muted)', textAlign: 'center', margin: '0 0 20px', lineHeight: 1.5 }}>
+            <p style={{ fontSize: 13, color: 'var(--text-muted)', textAlign: 'center', margin: '0 0 16px', lineHeight: 1.5 }}>
               {confirmAction.desc}
             </p>
+            {confirmAction.type === 'reject' && (
+              <textarea
+                value={rejectReason}
+                onChange={e => setRejectReason(e.target.value)}
+                placeholder="Optional rejection reason (e.g., blurry Aadhar/PAN card)"
+                rows={3}
+                style={{
+                  width: '100%', backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border)',
+                  borderRadius: 12, color: 'var(--text-primary)', padding: 10, fontSize: 12.5,
+                  outline: 'none', resize: 'none', marginBottom: 16, fontFamily: 'inherit',
+                }}
+              />
+            )}
             <div style={{ display: 'flex', gap: 12, width: '100%' }}>
-              <button onClick={() => setConfirmAction(null)}
+              <button onClick={() => { setConfirmAction(null); setRejectReason('') }}
                 style={{
                   flex: 1, height: 44, borderRadius: 30, border: '1.5px solid #3F3F46',
                   backgroundColor: 'transparent', color: '#A1A1AA', fontSize: 14, fontWeight: 700, cursor: 'pointer',
                 }}>
                 Cancel
               </button>
-              <button onClick={confirmAction.onConfirm}
+              <button onClick={() => confirmAction.onConfirm(rejectReason)}
                 style={{
                   flex: 1, height: 44, borderRadius: 30, border: 'none', cursor: 'pointer',
                   background: confirmAction.type === 'delete'

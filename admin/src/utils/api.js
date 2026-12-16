@@ -149,8 +149,11 @@ export const adminAPI = {
     return apiRequest(`/admin/listeners/${id}/approve`, { method: 'PATCH' })
   },
 
-  rejectListener: async (id) => {
-    return apiRequest(`/admin/listeners/${id}/reject`, { method: 'PATCH' })
+  rejectListener: async (id, reason) => {
+    return apiRequest(`/admin/listeners/${id}/reject`, {
+      method: 'PATCH',
+      ...(reason ? { body: JSON.stringify({ reason }) } : {}),
+    })
   },
 
   toggleBestChoice: async (id) => {

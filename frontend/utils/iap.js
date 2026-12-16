@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Platform, TurboModuleRegistry } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { walletAPI } from './api';
@@ -7,6 +7,15 @@ import { socketService } from './socket';
 let iapModule = null;
 let iapLoadAttempted = false;
 
+const isNitroAvailable = () => {
+  if (global?.NitroModulesProxy != null) return true;
+  try {
+    return TurboModuleRegistry.get('NitroModules') != null;
+  } catch {
+    return false;
+  }
+};
+
 const getIapModule = () => {
   if (Platform.OS !== 'android' && Platform.OS !== 'ios') return null;
   if (Constants.appOwnership === 'expo' || Constants.executionEnvironment === 'storeClient') {
@@ -14,6 +23,14 @@ const getIapModule = () => {
   }
   if (!iapLoadAttempted) {
     iapLoadAttempted = true;
+    // Check non-throwing registry first: Metro's guardedLoadModule reports any
+    // module-level throw inside require('react-native-iap') as a fatal RedBox
+    // before this try/catch can intercept it.
+    if (!isNitroAvailable()) {
+      console.warn('[IAP] Native NitroModules not found in this binary; rebuild the native app to enable Google Play Billing.');
+      iapModule = null;
+      return null;
+    }
     try {
       iapModule = require('react-native-iap');
     } catch (e) {

@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   BackHandler,
   Modal,
+  Pressable,
   Animated,
   AppState,
   Easing,
@@ -45,7 +46,7 @@ const INFO_CARDS = [
   },
 ];
 
-const StatusChangePopup = ({ visible, type, onClose }) => {
+const StatusChangePopup = ({ visible, type, reason, onClose }) => {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.8)).current;
 
@@ -62,6 +63,7 @@ const StatusChangePopup = ({ visible, type, onClose }) => {
   }, [visible]);
 
   const isApproved = type === 'approved';
+  const cleanReason = typeof reason === 'string' ? reason.trim() : '';
   const title = isApproved ? 'Congratulations! 🎉' : 'Application Update';
   const message = isApproved
     ? 'Your listener application has been approved! You can now start taking calls and earning.'
@@ -78,10 +80,13 @@ const StatusChangePopup = ({ visible, type, onClose }) => {
           ]}
         >
           <LinearGradient
-            colors={isApproved ? ['#0D3B2E', '#14532D'] : ['#3B1A1A', '#4A1C1C']}
-            style={styles.popupGradient}
+            colors={isApproved ? ['#062B1E', '#0B1D16', '#0C0C0C'] : ['#450A0A', '#1F0606', '#0C0C0C']}
+            style={[
+              styles.popupGradient,
+              { borderColor: isApproved ? 'rgba(34, 197, 94, 0.32)' : 'rgba(239, 68, 68, 0.32)' },
+            ]}
             start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
+            end={{ x: 0, y: 1 }}
           >
             <View style={[styles.popupIconCircle, { backgroundColor: isApproved ? 'rgba(34, 197, 94, 0.2)' : 'rgba(239, 68, 68, 0.2)' }]}>
               <Ionicons
@@ -91,7 +96,18 @@ const StatusChangePopup = ({ visible, type, onClose }) => {
               />
             </View>
             <Text style={styles.popupTitle}>{title}</Text>
-            <Text style={styles.popupMessage}>{message}</Text>
+            <Text style={[styles.popupMessage, !isApproved && cleanReason && { marginBottom: vs(14) }]}>
+              {message}
+            </Text>
+            {!isApproved && cleanReason ? (
+              <View style={styles.popupReasonBox}>
+                <View style={styles.popupReasonHeader}>
+                  <Ionicons name="chatbox-ellipses-outline" size={ms(13)} color="#FCA5A5" />
+                  <Text style={styles.popupReasonLabel}>Reason from Reviewer</Text>
+                </View>
+                <Text style={styles.popupReasonText}>{cleanReason}</Text>
+              </View>
+            ) : null}
             <TouchableOpacity
               style={[styles.popupButton, { backgroundColor: buttonColor }]}
               onPress={onClose}
@@ -116,29 +132,45 @@ export default function ListenerPendingScreen() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [toast, setToast] = useState({ visible: false, message: '', type: 'success' });
   const [submittedDate, setSubmittedDate] = useState(null);
-  const [statusPopup, setStatusPopup] = useState({ visible: false, type: null });
+  const [showSubmittedPopover, setShowSubmittedPopover] = useState(false);
+  const [popoverTop, setPopoverTop] = useState(hp(34));
+  const [statusPopup, setStatusPopup] = useState({ visible: false, type: null, reason: '' });
   // Manual refresh — spins the top-right icon while a status check is running.
   const [refreshing, setRefreshing] = useState(false);
 
-  const dotRotate = useRef(new Animated.Value(0)).current;
+  const statusCardRef = useRef(null);
+
+  const hourglassRotate = useRef(new Animated.Value(0)).current;
   const refreshSpin = useRef(new Animated.Value(0)).current;
-  const dotRingRotation = dotRotate.interpolate({
+  const popoverAnim = useRef(new Animated.Value(0)).current;
+  const hourglassRotation = hourglassRotate.interpolate({
     inputRange: [0, 1],
     outputRange: ['0deg', '360deg'],
   });
 
   useEffect(() => {
+    if (!showSubmittedPopover) return;
+    popoverAnim.setValue(0);
+    Animated.spring(popoverAnim, {
+      toValue: 1,
+      tension: 120,
+      friction: 12,
+      useNativeDriver: true,
+    }).start();
+  }, [showSubmittedPopover, popoverAnim]);
+
+  useEffect(() => {
     const animation = Animated.loop(
-      Animated.timing(dotRotate, {
+      Animated.timing(hourglassRotate, {
         toValue: 1,
-        duration: 10000,
+        duration: 4000,
         easing: Easing.linear,
         useNativeDriver: true,
       })
     );
     animation.start();
     return () => animation.stop();
-  }, [dotRotate]);
+  }, [hourglassRotate]);
 
   // Spins the refresh icon while a manual status check is in flight.
   const refreshSpinRotation = refreshSpin.interpolate({
@@ -172,15 +204,18 @@ export default function ListenerPendingScreen() {
         const newStatus = user.listener?.status;
         // Persist the latest profile so the header name/avatar stay fresh too.
         await AsyncStorage.setItem('user', JSON.stringify(user));
-        // Refresh the displayed "Submitted On" date from the server's data.
-        if (user.listener?.createdAt) {
-          setSubmittedDate(new Date(user.listener.createdAt));
-        } else if (user.createdAt) {
-          setSubmittedDate(new Date(user.createdAt));
+        // Refresh the displayed "Submitted On" date from the listener application timestamp (never user signup date).
+        const submittedTs = user.listener?.submittedAt || user.listener?.updatedAt || user.listener?.createdAt;
+        if (submittedTs) {
+          setSubmittedDate(new Date(submittedTs));
         }
         if (newStatus === 'approved' || newStatus === 'rejected') {
           await AsyncStorage.setItem('listenerStatus', newStatus);
-          setStatusPopup({ visible: true, type: newStatus });
+          setStatusPopup({
+            visible: true,
+            type: newStatus,
+            reason: (user.listener?.rejectionReason || '').trim(),
+          });
         }
       }
     } catch (err) {
@@ -199,8 +234,9 @@ export default function ListenerPendingScreen() {
     }
   }, [refreshing, pollStatus]);
 
-  // Poll on app foreground and every 30 seconds
+  // Poll immediately on mount, on app foreground, and every 30 seconds
   useEffect(() => {
+    pollStatus();
     const interval = setInterval(pollStatus, 30000);
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') pollStatus();
@@ -217,10 +253,9 @@ export default function ListenerPendingScreen() {
         const userStr = await AsyncStorage.getItem('user');
         if (userStr) {
           const user = JSON.parse(userStr);
-          if (user.listener?.createdAt) {
-            setSubmittedDate(new Date(user.listener.createdAt));
-          } else if (user.createdAt) {
-            setSubmittedDate(new Date(user.createdAt));
+          const submittedTs = user.listener?.submittedAt || user.listener?.updatedAt || user.listener?.createdAt;
+          if (submittedTs) {
+            setSubmittedDate(new Date(submittedTs));
           }
         }
       } catch (e) {
@@ -252,7 +287,7 @@ export default function ListenerPendingScreen() {
 
   const handleStatusPopupClose = async () => {
     const currentType = statusPopupTypeRef.current;
-    setStatusPopup({ visible: false, type: null });
+    setStatusPopup({ visible: false, type: null, reason: '' });
     if (currentType === 'approved') {
       router.replace('/(listener)');
     } else {
@@ -301,6 +336,38 @@ export default function ListenerPendingScreen() {
     return date.toLocaleDateString('en-US', options);
   };
 
+  const formatFullDate = (date) => {
+    if (!date) return 'Not available';
+    return date.toLocaleDateString('en-US', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+  };
+
+  const formatFullTime = (date) => {
+    if (!date) return '—';
+    return date.toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+  };
+
+  const handleSubmittedPress = () => {
+    if (statusCardRef.current?.measureInWindow) {
+      statusCardRef.current.measureInWindow((_x, y, _w, h) => {
+        if (typeof y === 'number' && typeof h === 'number') {
+          setPopoverTop(y + h + vs(6));
+        }
+        setShowSubmittedPopover(true);
+      });
+    } else {
+      setShowSubmittedPopover(true);
+    }
+  };
+
   if (loading) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
@@ -340,18 +407,10 @@ export default function ListenerPendingScreen() {
         {/* Hourglass Icon */}
         <View style={styles.iconContainer}>
           <View style={styles.iconCircle}>
-            <Ionicons name="hourglass-outline" size={hp(5)} color="#F87171" />
+            <Animated.View style={[styles.hourglassWrap, { transform: [{ rotate: hourglassRotation }] }]}>
+              <Ionicons name="hourglass-outline" size={hp(5)} color="#F87171" />
+            </Animated.View>
           </View>
-          {/* Revolving dots */}
-          <Animated.View
-            style={[styles.dotRing, { transform: [{ rotate: dotRingRotation }] }]}
-            pointerEvents="none"
-          >
-            <View style={[styles.decorDot, styles.dotTop]} />
-            <View style={[styles.decorDot, styles.dotRight]} />
-            <View style={[styles.decorDot, styles.dotBottom]} />
-            <View style={[styles.decorDot, styles.dotLeft]} />
-          </Animated.View>
         </View>
 
         {/* Title */}
@@ -366,7 +425,7 @@ export default function ListenerPendingScreen() {
         </Text>
 
         {/* Status Cards */}
-        <View style={styles.statusCard}>
+        <View ref={statusCardRef} collapsable={false} style={styles.statusCard}>
           <View style={styles.statusItem}>
             <View style={styles.statusIconWrap}>
               <Ionicons name="document-text-outline" size={wp(5)} color="#FCA5A5" />
@@ -377,15 +436,23 @@ export default function ListenerPendingScreen() {
             </View>
           </View>
           <View style={styles.statusDivider} />
-          <View style={styles.statusItem}>
+          <TouchableOpacity
+            style={styles.statusItem}
+            onPress={handleSubmittedPress}
+            activeOpacity={0.75}
+            accessibilityLabel="Show full submitted date and time"
+          >
             <View style={styles.statusIconWrap}>
               <Ionicons name="calendar-outline" size={wp(5)} color="#F87171" />
             </View>
             <View style={styles.statusTextWrap}>
-              <Text style={styles.statusLabel}>Submitted On</Text>
+              <View style={styles.statusLabelRow}>
+                <Text style={styles.statusLabel}>Submitted On</Text>
+                <Ionicons name="information-circle-outline" size={ms(11)} color="#6B7280" />
+              </View>
               <Text style={styles.statusValue} numberOfLines={1}>{formatDate(submittedDate)}</Text>
             </View>
-          </View>
+          </TouchableOpacity>
         </View>
 
         {/* Info Cards */}
@@ -419,7 +486,93 @@ export default function ListenerPendingScreen() {
 
       <LogoutPopup visible={showLogoutPopup} onCancel={() => setShowLogoutPopup(false)} onConfirm={confirmLogout} loading={loggingOut} />
       <ToastNotification visible={toast.visible} message={toast.message} type={toast.type} onDismiss={() => setToast(prev => ({ ...prev, visible: false }))} />
-      <StatusChangePopup visible={statusPopup.visible} type={statusPopup.type} onClose={handleStatusPopupClose} />
+      <StatusChangePopup
+        visible={statusPopup.visible}
+        type={statusPopup.type}
+        reason={statusPopup.reason}
+        onClose={handleStatusPopupClose}
+      />
+
+      <Modal
+        transparent
+        visible={showSubmittedPopover}
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setShowSubmittedPopover(false)}
+      >
+        <Pressable style={styles.popoverBackdrop} onPress={() => setShowSubmittedPopover(false)}>
+          <Animated.View
+            style={[
+              styles.submittedPopoverOuter,
+              {
+                top: popoverTop,
+                right: wp(5),
+                opacity: popoverAnim,
+                transform: [
+                  {
+                    translateY: popoverAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [-vs(6), 0],
+                    }),
+                  },
+                  {
+                    scale: popoverAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0.94, 1],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
+            <Pressable onPress={() => setShowSubmittedPopover(false)}>
+              <LinearGradient
+                colors={['#260909', '#160606', '#0D0D0D']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={styles.submittedPopover}
+              >
+                <View style={styles.popoverHeader}>
+                  <View style={styles.popoverTitleWrap}>
+                    <View style={styles.popoverDot} />
+                    <Text style={styles.popoverHeading}>Submitted On</Text>
+                  </View>
+                  <View style={styles.popoverClosePill}>
+                    <Ionicons name="close" size={ms(11)} color="#FCA5A5" />
+                  </View>
+                </View>
+
+                <View style={styles.popoverDivider} />
+
+                <View style={styles.popoverBodyCard}>
+                  <View style={styles.popoverRow}>
+                    <View style={styles.popoverIconWrap}>
+                      <Ionicons name="calendar-outline" size={ms(14)} color="#F87171" />
+                    </View>
+                    <View style={styles.popoverTextCol}>
+                      <Text style={styles.popoverFieldLabel}>Date</Text>
+                      <Text style={styles.popoverValue}>{formatFullDate(submittedDate)}</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.popoverRowDivider} />
+
+                  <View style={styles.popoverRow}>
+                    <View style={styles.popoverIconWrap}>
+                      <Ionicons name="time-outline" size={ms(14)} color="#FCA5A5" />
+                    </View>
+                    <View style={styles.popoverTextCol}>
+                      <Text style={styles.popoverFieldLabel}>Time</Text>
+                      <Text style={styles.popoverValue}>{formatFullTime(submittedDate)}</Text>
+                    </View>
+                  </View>
+                </View>
+              </LinearGradient>
+              <View style={styles.popoverCaret} />
+            </Pressable>
+          </Animated.View>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -461,37 +614,9 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'rgba(239, 68, 68, 0.3)',
   },
-  dotRing: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: 'center',
+  hourglassWrap: {
     alignItems: 'center',
-  },
-  decorDot: {
-    position: 'absolute',
-    width: wp(2),
-    height: wp(2),
-    borderRadius: wp(1),
-    backgroundColor: '#F87171',
-  },
-  dotTop: {
-    top: hp(1) - wp(1),
-    left: '50%',
-    marginLeft: -wp(1),
-  },
-  dotRight: {
-    right: hp(1) - wp(1),
-    top: '50%',
-    marginTop: -wp(1),
-  },
-  dotBottom: {
-    bottom: hp(1) - wp(1),
-    left: '50%',
-    marginLeft: -wp(1),
-  },
-  dotLeft: {
-    left: hp(1) - wp(1),
-    top: '50%',
-    marginTop: -wp(1),
+    justifyContent: 'center',
   },
   title: {
     fontSize: ms(22),
@@ -543,11 +668,16 @@ const styles = StyleSheet.create({
   statusTextWrap: {
     flex: 1,
   },
+  statusLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: s(4),
+    marginBottom: 1,
+  },
   statusLabel: {
     fontSize: ms(10),
     fontFamily: 'Inter_400Regular',
     color: '#9CA3AF',
-    marginBottom: 1,
   },
   statusValue: {
     fontSize: ms(11.5),
@@ -667,7 +797,7 @@ const styles = StyleSheet.create({
     maxWidth: wp(90),
   },
   popupGradient: {
-    borderRadius: 24,
+    borderRadius: ms(22),
     padding: wp(6),
     alignItems: 'center',
     borderWidth: 1,
@@ -698,6 +828,34 @@ const styles = StyleSheet.create({
     marginBottom: hp(3),
     paddingHorizontal: wp(2),
   },
+  popupReasonBox: {
+    width: '100%',
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.28)',
+    borderRadius: ms(14),
+    padding: wp(3.5),
+    marginBottom: hp(2.5),
+  },
+  popupReasonHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: s(6),
+    marginBottom: vs(4),
+  },
+  popupReasonLabel: {
+    fontSize: ms(10.5),
+    fontFamily: 'Inter_700Bold',
+    color: '#FCA5A5',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  popupReasonText: {
+    fontSize: ms(13),
+    fontFamily: 'Inter_500Medium',
+    color: '#FECACA',
+    lineHeight: ms(19),
+  },
   popupButton: {
     width: '100%',
     height: vs(52),
@@ -710,5 +868,122 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_700Bold',
     fontWeight: '700',
     color: '#fff',
+  },
+  popoverBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+  },
+  submittedPopoverOuter: {
+    position: 'absolute',
+    width: wp(66),
+    maxWidth: wp(84),
+  },
+  submittedPopover: {
+    borderRadius: ms(16),
+    padding: wp(3.5),
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.34)',
+    shadowColor: '#EF4444',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.22,
+    shadowRadius: 16,
+    elevation: 16,
+  },
+  popoverCaret: {
+    position: 'absolute',
+    top: -s(5.5),
+    right: wp(19),
+    width: s(11),
+    height: s(11),
+    backgroundColor: '#260909',
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.34)',
+    transform: [{ rotate: '45deg' }],
+    zIndex: 3,
+    elevation: 16,
+  },
+  popoverHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: vs(8),
+  },
+  popoverTitleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: s(6),
+  },
+  popoverDot: {
+    width: ms(6.5),
+    height: ms(6.5),
+    borderRadius: ms(3.25),
+    backgroundColor: '#EF4444',
+  },
+  popoverHeading: {
+    fontSize: ms(10),
+    fontFamily: 'Inter_700Bold',
+    color: '#FCA5A5',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  popoverClosePill: {
+    width: wp(5.5),
+    height: wp(5.5),
+    borderRadius: wp(2.75),
+    backgroundColor: 'rgba(239, 68, 68, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  popoverDivider: {
+    height: 1,
+    backgroundColor: 'rgba(239, 68, 68, 0.16)',
+    marginBottom: vs(8),
+  },
+  popoverBodyCard: {
+    backgroundColor: 'rgba(20, 20, 20, 0.9)',
+    borderRadius: ms(12),
+    borderWidth: 1,
+    borderColor: '#1F1F1F',
+    paddingHorizontal: wp(3),
+    paddingVertical: vs(8),
+  },
+  popoverRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: wp(2.5),
+  },
+  popoverIconWrap: {
+    width: wp(7.5),
+    height: wp(7.5),
+    borderRadius: wp(3.75),
+    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.24)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  popoverTextCol: {
+    flex: 1,
+  },
+  popoverFieldLabel: {
+    fontSize: ms(9),
+    fontFamily: 'Inter_500Medium',
+    color: '#9CA3AF',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  popoverValue: {
+    fontSize: ms(12.5),
+    fontFamily: 'Inter_600SemiBold',
+    color: '#FFFFFF',
+    marginTop: 1,
+  },
+  popoverRowDivider: {
+    height: 1,
+    backgroundColor: '#1F1F1F',
+    marginVertical: vs(7),
   },
 });

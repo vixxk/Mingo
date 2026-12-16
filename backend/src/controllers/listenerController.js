@@ -109,6 +109,11 @@ class ListenerController {
         profileStatus: listener.profileStatus,
         profileAdminNotes: listener.profileAdminNotes,
         profileSubmittedAt: listener.profileSubmittedAt,
+        submittedAt: listener.submittedAt || listener.updatedAt || listener.createdAt,
+        documents: listener.documents || [],
+        legalDisclaimerAccepted: !!listener.legalDisclaimerAccepted,
+        legalDisclaimerAcceptedAt: listener.legalDisclaimerAcceptedAt || null,
+        rejectionReason: listener.rejectionReason || '',
         createdAt: listener.createdAt,
         name: listener.userId?.name,
         username: listener.userId?.username,
@@ -171,6 +176,30 @@ class ListenerController {
         gradientColors: listener.gradientColors,
         displayName: listener.displayName,
       }, 'Draft profile saved');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * GET /listener/documents
+   * Read-only list of the listener's own verification documents.
+   */
+  static async getMyDocuments(req, res, next) {
+    try {
+      const listener = await Listener.findOne({ userId: req.user.id }).lean();
+      if (!listener) {
+        throw new AppError('Listener profile not found', 404);
+      }
+
+      return ApiResponse.success(res, {
+        documents: listener.documents || [],
+        legalDisclaimerAccepted: !!listener.legalDisclaimerAccepted,
+        legalDisclaimerAcceptedAt: listener.legalDisclaimerAcceptedAt || null,
+        submittedAt: listener.submittedAt || listener.updatedAt || listener.createdAt,
+        status: listener.status,
+        verified: !!listener.verified,
+      }, 'Verification documents retrieved');
     } catch (err) {
       next(err);
     }
