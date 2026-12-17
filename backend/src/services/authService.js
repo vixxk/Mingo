@@ -393,6 +393,9 @@ class AuthService {
     if (!user) {
       throw new AppError('User not found', 404);
     }
+    if (user.isDeleted) {
+      throw new AppError('Your account has been deleted.', 401);
+    }
 
     const listenerProfile = await Listener.findOne({ userId });
 

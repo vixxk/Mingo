@@ -15,8 +15,11 @@ const authenticate = async (req, res, next) => {
 
     
     const user = await User.findById(decoded.userId).select('-password');
-    if (!user) {
-      return ApiResponse.unauthorized(res, 'User not found');
+    if (!user || user.isDeleted) {
+      return ApiResponse.unauthorized(
+        res,
+        user?.isDeleted ? 'Your account has been deleted.' : 'User not found'
+      );
     }
 
     if (user.isBanned) {
@@ -43,7 +46,7 @@ const optionalAuthenticate = async (req, res, next) => {
       const token = authHeader.split(' ')[1];
       const decoded = jwt.verify(token, config.jwt.secret);
       const user = await User.findById(decoded.userId).select('-password');
-      if (user && !user.isBanned) {
+      if (user && !user.isBanned && !user.isDeleted) {
         req.user = user;
       }
     }

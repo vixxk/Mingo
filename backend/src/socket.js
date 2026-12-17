@@ -92,33 +92,96 @@ const initSocket = (server) => {
 
   startOfflineChatSessionChecker();
 
+  // Reject handshake connections whose token belongs to a deleted or banned user
+  io.use(async (socket, next) => {
+    const token = socket.handshake.auth?.token || socket.handshake.query?.token;
+    if (!token) return next();
+    try {
+      const decoded = jwt.verify(token, config.jwt.secret);
+      const user = await User.findById(decoded.userId).select('isDeleted isBanned');
+      if (!user || user.isDeleted) {
+        return next(new Error('Your account has been deleted.'));
+      }
+      if (user.isBanned) {
+        return next(new Error('Your account has been suspended.'));
+      }
+      return next();
+    } catch (err) {
+      return next(new Error('Authentication error'));
+    }
+  });
+
   io.on('connection', (socket) => {
     console.log('User connected to socket:', socket.id);
     socket.connectTime = Date.now();
 
+    let authPromise = null;
+    const authenticateSocket = (token, source = 'authenticate') => {
+      const run = async () => {
+        if (!token) return;
+        try {
+          const decoded = jwt.verify(token, config.jwt.secret);
+          const userIdStr = decoded.userId.toString();
+
+          // Verify user still exists and is neither deleted nor banned before granting socket access
+          const user = await User.findById(decoded.userId).select('isDeleted isBanned');
+          if (!user || user.isDeleted) {
+            socket.userId = null;
+            socket.emit('account_deleted', {
+              message: 'Your account has been deleted.',
+            });
+            const timer = setTimeout(() => {
+              socket.disconnect(true);
+            }, 100);
+            if (timer.unref) timer.unref();
+            return;
+          }
+          if (user.isBanned) {
+            socket.userId = null;
+            socket.emit('account_banned', {
+              message: 'Your account has been suspended. Contact support.',
+            });
+            const timer = setTimeout(() => {
+              socket.disconnect(true);
+            }, 100);
+            if (timer.unref) timer.unref();
+            return;
+          }
+
+          if (socket.disconnected) return;
+
+          const alreadyAuthenticated = socket.userId && socket.userId.toString() === userIdStr;
+          socket.userId = decoded.userId;
+          socket.join(`user_${userIdStr}`);
+          console.log(`Socket ${socket.id} authenticated (${source}) as ${userIdStr}`);
+          delete userOfflineSince[userIdStr];
+          if (backgroundOfflineTimers[userIdStr]) {
+            clearTimeout(backgroundOfflineTimers[userIdStr]);
+            delete backgroundOfflineTimers[userIdStr];
+            console.log(`Cancelled background offline timer for ${userIdStr} on ${source}`);
+          }
+          if (!socket.appOpened) {
+            socket.appOpened = true;
+            User.findByIdAndUpdate(decoded.userId, { $inc: { appOpens: 1 } }).catch(err =>
+              console.error(`${source} appOpen inc error:`, err)
+            );
+          }
+          if (!alreadyAuthenticated) {
+            checkAndEmitActiveCall(socket, decoded.userId);
+          }
+        } catch (err) {
+          console.error(`Socket ${source} error:`, err.message);
+        }
+      };
+
+      authPromise = authPromise ? authPromise.then(run, run) : run();
+      return authPromise;
+    };
+
     // Try to authenticate immediately from handshake auth token or query token
     const handshakeToken = socket.handshake.auth?.token || socket.handshake.query?.token;
     if (handshakeToken) {
-      try {
-        const decoded = jwt.verify(handshakeToken, config.jwt.secret);
-        socket.userId = decoded.userId;
-        socket.join(`user_${decoded.userId}`);
-        console.log(`Socket ${socket.id} automatically authenticated from handshake as ${decoded.userId}`);
-        const userIdStr = decoded.userId.toString();
-        delete userOfflineSince[userIdStr];
-        if (backgroundOfflineTimers[userIdStr]) {
-          clearTimeout(backgroundOfflineTimers[userIdStr]);
-          delete backgroundOfflineTimers[userIdStr];
-          console.log(`Cancelled background offline timer for ${userIdStr} on handshake auth`);
-        }
-        if (!socket.appOpened) {
-          socket.appOpened = true;
-          User.findByIdAndUpdate(decoded.userId, { $inc: { appOpens: 1 } }).catch(err => console.error('handshake appOpen inc error:', err));
-        }
-        checkAndEmitActiveCall(socket, decoded.userId);
-      } catch (err) {
-        console.error('Socket handshake auth error:', err.message);
-      }
+      authenticateSocket(handshakeToken, 'handshake');
     }
 
     // Debug: Log all incoming events
@@ -127,26 +190,7 @@ const initSocket = (server) => {
     });
 
     socket.on('authenticate', (token) => {
-      try {
-        const decoded = jwt.verify(token, config.jwt.secret);
-        socket.userId = decoded.userId;
-        socket.join(`user_${decoded.userId}`);
-        console.log(`Socket ${socket.id} authenticated as ${decoded.userId}`);
-        const userIdStr = decoded.userId.toString();
-        delete userOfflineSince[userIdStr];
-        if (backgroundOfflineTimers[userIdStr]) {
-          clearTimeout(backgroundOfflineTimers[userIdStr]);
-          delete backgroundOfflineTimers[userIdStr];
-          console.log(`Cancelled background offline timer for ${userIdStr} on authenticate event`);
-        }
-        if (!socket.appOpened) {
-          socket.appOpened = true;
-          User.findByIdAndUpdate(decoded.userId, { $inc: { appOpens: 1 } }).catch(err => console.error('authenticate appOpen inc error:', err));
-        }
-        checkAndEmitActiveCall(socket, decoded.userId);
-      } catch (err) {
-        console.error('Socket auth error:', err.message);
-      }
+      authenticateSocket(token, 'authenticate');
     });
 
     socket.on('app_backgrounded', () => {

@@ -64,7 +64,9 @@ class CallService {
     const userIdStr = userId.toString();
 
     const user = await User.findById(userId);
-    if (!user) throw new AppError('User not found', 404);
+    if (!user || user.isDeleted) {
+      throw new AppError(user?.isDeleted ? 'Your account has been deleted.' : 'User not found', 401);
+    }
     if (user.isBanned) throw new AppError('Your account is suspended', 403);
 
     // Minimum 1 minute cost: audio=10 coins/min, video=40 coins/min

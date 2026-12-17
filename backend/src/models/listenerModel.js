@@ -289,12 +289,12 @@ listenerSchema.index({ bestChoice: 1 });
 listenerSchema.index({ profileStatus: 1 });
 
 listenerSchema.statics.findByUserId = function (userId) {
-  return this.findOne({ userId }).populate('userId', 'name username phone role gender avatarIndex isBanned');
+  return this.findOne({ userId }).populate('userId', 'name username phone role gender avatarIndex isBanned isDeleted');
 };
 
 listenerSchema.statics.findAllWithUser = function () {
   return this.find()
-    .populate('userId', 'name username phone role gender avatarIndex isBanned')
+    .populate('userId', 'name username phone role gender avatarIndex isBanned isDeleted')
     .sort({ rating: -1 });
 };
 

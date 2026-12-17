@@ -695,6 +695,25 @@ class AdminController {
       // Optionally clean up listener profile if they have one
       await Listener.findOneAndDelete({ userId: user._id });
 
+      try {
+        const PresenceService = require('../services/presenceService');
+        await PresenceService.goOffline(user._id);
+      } catch (presenceErr) {
+        console.warn('[Admin Delete] Presence offline warning:', presenceErr.message);
+      }
+
+      const io = req.app.get('io');
+      if (io) {
+        const room = `user_${user._id.toString()}`;
+        io.to(room).emit('account_deleted', {
+          message: 'Your account has been deleted.',
+        });
+        const timer = setTimeout(() => {
+          io.in(room).disconnectSockets(true);
+        }, 150);
+        if (timer.unref) timer.unref();
+      }
+
       await ActivityLog.create({
         user: 'Admin',
         action: `Deleted user ${user.name} permanently`,

@@ -433,6 +433,19 @@ class UserController {
         console.warn('[Account Deletion] Presence offline warning:', presenceErr.message);
       }
 
+      // Notify active sockets for this user and terminate active connections
+      const io = req.app.get('io');
+      if (io) {
+        const room = `user_${user._id.toString()}`;
+        io.to(room).emit('account_deleted', {
+          message: 'Your account has been deleted.',
+        });
+        const timer = setTimeout(() => {
+          io.in(room).disconnectSockets(true);
+        }, 150);
+        if (timer.unref) timer.unref();
+      }
+
       // Log activity
       const ActivityLog = require('../models/ActivityLog');
       await ActivityLog.create({

@@ -6,12 +6,12 @@ class ListenerService {
     static async getRecommended(limit = 20, userLanguage = 'English', blockedUserIds = []) {
     // Query MongoDB directly for all approved listeners (online and offline)
     const listeners = await Listener.find({ status: 'approved' })
-      .populate('userId', 'name username phone role gender avatarIndex isBanned');
+      .populate('userId', 'name username phone role gender avatarIndex isBanned isDeleted');
 
     const results = [];
 
     for (const listener of listeners) {
-      if (!listener.userId || listener.userId.isBanned) continue;
+      if (!listener.userId || listener.userId.isBanned || listener.userId.isDeleted) continue;
 
       // Skip blocked listeners
       const listenerUserId = (listener.userId._id || listener.userId).toString();
@@ -82,7 +82,7 @@ class ListenerService {
 
     static async getProfile(listenerId) {
     const listener = await Listener.findByUserId(listenerId);
-    if (!listener) {
+    if (!listener || !listener.userId || listener.userId.isDeleted) {
       throw new AppError('Listener not found', 404);
     }
 

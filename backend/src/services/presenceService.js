@@ -8,7 +8,13 @@ class PresenceService {
     static async goOnline(userId) {
     const User = require('../models/userModel');
     const user = await User.findById(userId);
-    if (!user || user.role !== 'LISTENER') {
+    if (!user || user.isDeleted) {
+      throw new AppError(user?.isDeleted ? 'Your account has been deleted.' : 'User not found', 401);
+    }
+    if (user.isBanned) {
+      throw new AppError('Your account has been suspended. Contact support.', 403);
+    }
+    if (user.role !== 'LISTENER') {
       throw new AppError('You must be in Listener mode to go online', 400);
     }
 
