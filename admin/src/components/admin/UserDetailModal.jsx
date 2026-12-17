@@ -144,13 +144,19 @@ export default function UserDetailModal({ visible, user, onClose, onDelete, onBa
               <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>{user.phone}</div>
               <div style={{
                 padding: '4px 12px', borderRadius: 12, marginTop: 8, marginBottom: 16,
-                backgroundColor: user.isBanned ? 'var(--error-light)' : user.isOnline ? 'var(--success-light)' : 'rgba(107,114,128,0.15)',
+                backgroundColor: user.isBanned
+                  ? 'var(--error-light)'
+                  : user.isDeleted
+                    ? 'rgba(107,114,128,0.15)'
+                    : user.isOnline
+                      ? 'var(--success-light)'
+                      : 'rgba(107,114,128,0.15)',
               }}>
                 <span style={{
                   fontSize: 12, fontWeight: 700,
-                  color: user.isBanned ? 'var(--error)' : user.isOnline ? 'var(--success)' : 'var(--text-muted)',
+                  color: user.isBanned ? 'var(--error)' : user.isDeleted ? '#9CA3AF' : user.isOnline ? 'var(--success)' : 'var(--text-muted)',
                 }}>
-                  {user.isBanned ? 'Banned' : user.isOnline ? 'Online' : 'Offline'}
+                  {user.isBanned ? 'Banned' : user.isDeleted ? 'Deleted' : user.isOnline ? 'Online' : 'Offline'}
                 </span>
               </div>
 
@@ -178,37 +184,41 @@ export default function UserDetailModal({ visible, user, onClose, onDelete, onBa
 
               {/* Actions */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
-                <div style={{ display: 'flex', gap: 8, width: '100%' }}>
-                  <button onClick={triggerBanConfirm}
-                    style={{
-                      flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                      padding: '10px 0', borderRadius: 10, border: 'none', cursor: 'pointer',
-                      backgroundColor: isBanned ? 'var(--success-light)' : 'var(--error-light)',
-                      color: isBanned ? 'var(--success)' : 'var(--error)', fontSize: 13, fontWeight: 700,
-                    }}>
-                    <IoBan size={16} />
-                    {isBanned ? 'Unban User' : 'Ban User'}
-                  </button>
-                  <button onClick={() => setIsMessaging(true)}
-                    style={{
-                      flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                      padding: '10px 0', borderRadius: 10, border: 'none', cursor: 'pointer',
-                      backgroundColor: 'var(--accent-light)', color: 'var(--accent)', fontSize: 13, fontWeight: 700,
-                    }}>
-                    <IoChatbubble size={16} />
-                    Message
-                  </button>
-                </div>
+                {!user.isDeleted && (
+                  <>
+                    <div style={{ display: 'flex', gap: 8, width: '100%' }}>
+                      <button onClick={triggerBanConfirm}
+                        style={{
+                          flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                          padding: '10px 0', borderRadius: 10, border: 'none', cursor: 'pointer',
+                          backgroundColor: isBanned ? 'var(--success-light)' : 'var(--error-light)',
+                          color: isBanned ? 'var(--success)' : 'var(--error)', fontSize: 13, fontWeight: 700,
+                        }}>
+                        <IoBan size={16} />
+                        {isBanned ? 'Unban User' : 'Ban User'}
+                      </button>
+                      <button onClick={() => setIsMessaging(true)}
+                        style={{
+                          flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                          padding: '10px 0', borderRadius: 10, border: 'none', cursor: 'pointer',
+                          backgroundColor: 'var(--accent-light)', color: 'var(--accent)', fontSize: 13, fontWeight: 700,
+                        }}>
+                        <IoChatbubble size={16} />
+                        Message
+                      </button>
+                    </div>
 
-                <button onClick={() => setShowBlockedModal(true)}
-                  style={{
-                    width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                    padding: '10px 0', borderRadius: 10, border: 'none', cursor: 'pointer',
-                    backgroundColor: 'rgba(168, 85, 247, 0.12)', color: '#C084FC', fontSize: 13, fontWeight: 700,
-                  }}>
-                  <IoBan size={16} />
-                  View Blocked List
-                </button>
+                    <button onClick={() => setShowBlockedModal(true)}
+                      style={{
+                        width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                        padding: '10px 0', borderRadius: 10, border: 'none', cursor: 'pointer',
+                        backgroundColor: 'rgba(168, 85, 247, 0.12)', color: '#C084FC', fontSize: 13, fontWeight: 700,
+                      }}>
+                      <IoBan size={16} />
+                      View Blocked List
+                    </button>
+                  </>
+                )}
 
                 <button onClick={triggerDeleteConfirm}
                   style={{

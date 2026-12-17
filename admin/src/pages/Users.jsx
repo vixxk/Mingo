@@ -143,12 +143,14 @@ export default function Users() {
 
   const getStatusColor = (user) => {
     if (user.isBanned) return '#EF4444'
+    if (user.isDeleted) return '#6B7280'
     if (user.isOnline) return '#10B981'
     return 'var(--text-muted)'
   }
 
   const getStatusLabel = (user) => {
     if (user.isBanned) return 'Banned'
+    if (user.isDeleted) return 'Deleted'
     if (user.isOnline) return 'Online'
     return 'Offline'
   }

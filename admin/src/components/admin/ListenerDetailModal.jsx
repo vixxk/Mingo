@@ -103,6 +103,7 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
   const [sendingMessage, setSendingMessage] = useState(false)
   const [toast, setToast] = useState({ visible: false, message: '', type: 'success' })
   const [confirmAction, setConfirmAction] = useState(null)
+  const [confirmLoading, setConfirmLoading] = useState(false)
   const [showBlockedModal, setShowBlockedModal] = useState(false)
   const [localListener, setLocalListener] = useState(null)
   const [playing, setPlaying] = useState(false)
@@ -157,6 +158,8 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
       setBrokenImages({})
       setPreviewDoc(null)
       setShowDocs(false)
+      setConfirmAction(null)
+      setConfirmLoading(false)
       setRejectReason('')
       setPlaying(false)
       setCurrentTime(0)
@@ -564,6 +567,28 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
       return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
     } catch {
       return ''
+    }
+  }
+
+  const runConfirmAction = async () => {
+    if (!confirmAction || confirmLoading) return
+    setConfirmLoading(true)
+    try {
+      await confirmAction.onConfirm(rejectReason)
+    } catch (err) {
+      const msg = err?.message || 'Action failed. Please try again.'
+      if (err?.status === 404) {
+        const targetId = l?._id || l?.id
+        setConfirmAction(null)
+        if (onDelete) onDelete(targetId, msg)
+        else if (onRefresh) onRefresh()
+        onClose()
+        return
+      }
+      setConfirmAction(null)
+      setToast({ visible: true, message: msg, type: 'error' })
+    } finally {
+      setConfirmLoading(false)
     }
   }
 
@@ -1199,86 +1224,90 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
           </div>
 
           {/* Action Buttons */}
-          <div className="listener-action-row" style={{ display: 'flex', gap: 12, width: '100%' }}>
-            <button onClick={handleToggleBan}
-              style={{
-                flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                padding: '13px 0', borderRadius: 16, border: 'none', cursor: 'pointer',
-                backgroundColor: l.isBanned ? 'var(--success-light)' : 'var(--error-light)',
-                color: l.isBanned ? 'var(--success)' : 'var(--error)', fontSize: 14, fontWeight: 700,
-              }}>
-              <IoBan size={18} />
-              {l.isBanned ? 'Unban' : 'Ban'}
-            </button>
-            <button onClick={() => setIsMessaging(true)}
-              style={{
-                flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                padding: '13px 0', borderRadius: 16, border: 'none', cursor: 'pointer',
-                backgroundColor: 'var(--accent-light)', color: 'var(--accent)', fontSize: 14, fontWeight: 700,
-              }}>
-              <IoChatbubble size={18} />
-              Message
-            </button>
-          </div>
-
-          <button onClick={() => setShowBlockedModal(true)}
-            style={{
-              width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-              padding: '13px 0', borderRadius: 16, border: 'none', cursor: 'pointer', marginTop: 8,
-              backgroundColor: 'rgba(168, 85, 247, 0.12)', color: '#C084FC', fontSize: 14, fontWeight: 700,
-            }}>
-            <IoBan size={18} />
-            View Blocked List
-          </button>
-
-          {/* Status-specific & Toggle actions */}
-          <div className="listener-action-row" style={{ display: 'flex', gap: 8, width: '100%', marginTop: 8 }}>
-            {(l.status === 'pending') && (
-              <>
-                <button onClick={handleApprove}
+          {!l.isDeleted && (
+            <>
+              <div className="listener-action-row" style={{ display: 'flex', gap: 12, width: '100%' }}>
+                <button onClick={handleToggleBan}
                   style={{
                     flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
                     padding: '13px 0', borderRadius: 16, border: 'none', cursor: 'pointer',
-                    backgroundColor: 'var(--success-light)', color: 'var(--success)', fontSize: 14, fontWeight: 700,
+                    backgroundColor: l.isBanned ? 'var(--success-light)' : 'var(--error-light)',
+                    color: l.isBanned ? 'var(--success)' : 'var(--error)', fontSize: 14, fontWeight: 700,
                   }}>
-                  <IoCheckmarkCircle size={18} />
-                  Approve
+                  <IoBan size={18} />
+                  {l.isBanned ? 'Unban' : 'Ban'}
                 </button>
-                <button onClick={handleReject}
+                <button onClick={() => setIsMessaging(true)}
                   style={{
                     flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
                     padding: '13px 0', borderRadius: 16, border: 'none', cursor: 'pointer',
-                    backgroundColor: 'var(--error-light)', color: 'var(--error)', fontSize: 14, fontWeight: 700,
+                    backgroundColor: 'var(--accent-light)', color: 'var(--accent)', fontSize: 14, fontWeight: 700,
                   }}>
-                  <IoAlertCircle size={18} />
-                  Reject
+                  <IoChatbubble size={18} />
+                  Message
                 </button>
-              </>
-            )}
-          </div>
+              </div>
 
-          <div className="listener-action-row" style={{ display: 'flex', gap: 8, width: '100%', marginTop: 8 }}>
-            <button onClick={handleToggleVerified}
-              style={{
-                flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                padding: '13px 0', borderRadius: 16, border: 'none', cursor: 'pointer',
-                backgroundColor: l.isVerified ? 'rgba(239,68,68,0.1)' : 'rgba(168,85,247,0.1)',
-                color: l.isVerified ? '#EF4444' : '#A855F7', fontSize: 14, fontWeight: 700,
-              }}>
-              <IoShieldCheckmark size={18} />
-              {l.isVerified ? 'Remove Verified' : 'Verify'}
-            </button>
-            <button onClick={handleToggleBestChoice}
-              style={{
-                flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                padding: '13px 0', borderRadius: 16, border: 'none', cursor: 'pointer',
-                backgroundColor: l.isBestChoice ? 'rgba(239,68,68,0.1)' : 'rgba(168,85,247,0.1)',
-                color: l.isBestChoice ? '#EF4444' : '#A855F7', fontSize: 14, fontWeight: 700,
-              }}>
-              <IoStar size={18} />
-              {l.isBestChoice ? 'Remove Best Choice' : 'Best Choice'}
-            </button>
-          </div>
+              <button onClick={() => setShowBlockedModal(true)}
+                style={{
+                  width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                  padding: '13px 0', borderRadius: 16, border: 'none', cursor: 'pointer', marginTop: 8,
+                  backgroundColor: 'rgba(168, 85, 247, 0.12)', color: '#C084FC', fontSize: 14, fontWeight: 700,
+                }}>
+                <IoBan size={18} />
+                View Blocked List
+              </button>
+
+              {/* Status-specific & Toggle actions */}
+              <div className="listener-action-row" style={{ display: 'flex', gap: 8, width: '100%', marginTop: 8 }}>
+                {(l.status === 'pending') && (
+                  <>
+                    <button onClick={handleApprove}
+                      style={{
+                        flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                        padding: '13px 0', borderRadius: 16, border: 'none', cursor: 'pointer',
+                        backgroundColor: 'var(--success-light)', color: 'var(--success)', fontSize: 14, fontWeight: 700,
+                      }}>
+                      <IoCheckmarkCircle size={18} />
+                      Approve
+                    </button>
+                    <button onClick={handleReject}
+                      style={{
+                        flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                        padding: '13px 0', borderRadius: 16, border: 'none', cursor: 'pointer',
+                        backgroundColor: 'var(--error-light)', color: 'var(--error)', fontSize: 14, fontWeight: 700,
+                      }}>
+                      <IoAlertCircle size={18} />
+                      Reject
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <div className="listener-action-row" style={{ display: 'flex', gap: 8, width: '100%', marginTop: 8 }}>
+                <button onClick={handleToggleVerified}
+                  style={{
+                    flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                    padding: '13px 0', borderRadius: 16, border: 'none', cursor: 'pointer',
+                    backgroundColor: l.isVerified ? 'rgba(239,68,68,0.1)' : 'rgba(168,85,247,0.1)',
+                    color: l.isVerified ? '#EF4444' : '#A855F7', fontSize: 14, fontWeight: 700,
+                  }}>
+                  <IoShieldCheckmark size={18} />
+                  {l.isVerified ? 'Remove Verified' : 'Verify'}
+                </button>
+                <button onClick={handleToggleBestChoice}
+                  style={{
+                    flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                    padding: '13px 0', borderRadius: 16, border: 'none', cursor: 'pointer',
+                    backgroundColor: l.isBestChoice ? 'rgba(239,68,68,0.1)' : 'rgba(168,85,247,0.1)',
+                    color: l.isBestChoice ? '#EF4444' : '#A855F7', fontSize: 14, fontWeight: 700,
+                  }}>
+                  <IoStar size={18} />
+                  {l.isBestChoice ? 'Remove Best Choice' : 'Best Choice'}
+                </button>
+              </div>
+            </>
+          )}
 
           <button onClick={handleDelete}
             style={{
@@ -1694,16 +1723,19 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
               />
             )}
             <div style={{ display: 'flex', gap: 12, width: '100%' }}>
-              <button onClick={() => { setConfirmAction(null); setRejectReason('') }}
+              <button onClick={() => { setConfirmAction(null); setRejectReason('') }} disabled={confirmLoading}
                 style={{
                   flex: 1, height: 44, borderRadius: 30, border: '1.5px solid #3F3F46',
-                  backgroundColor: 'transparent', color: '#A1A1AA', fontSize: 14, fontWeight: 700, cursor: 'pointer',
+                  backgroundColor: 'transparent', color: '#A1A1AA', fontSize: 14, fontWeight: 700,
+                  cursor: confirmLoading ? 'not-allowed' : 'pointer', opacity: confirmLoading ? 0.6 : 1,
                 }}>
                 Cancel
               </button>
-              <button onClick={() => confirmAction.onConfirm(rejectReason)}
+              <button onClick={runConfirmAction} disabled={confirmLoading}
                 style={{
-                  flex: 1, height: 44, borderRadius: 30, border: 'none', cursor: 'pointer',
+                  flex: 1, height: 44, borderRadius: 30, border: 'none',
+                  cursor: confirmLoading ? 'not-allowed' : 'pointer',
+                  opacity: confirmLoading ? 0.7 : 1,
                   background: confirmAction.type === 'delete'
                     ? 'linear-gradient(to right, var(--error), #DC2626)'
                     : confirmAction.type === 'reject'
@@ -1711,7 +1743,7 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
                       : 'var(--accent-gradient)',
                   color: '#FFF', fontSize: 14, fontWeight: 700,
                 }}>
-                Confirm
+                {confirmLoading ? 'Processing...' : 'Confirm'}
               </button>
             </div>
           </div>

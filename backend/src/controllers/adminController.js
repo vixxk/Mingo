@@ -128,8 +128,20 @@ class AdminController {
           { $group: { _id: '$status', total: { $sum: '$amount' }, count: { $sum: 1 } } }
         ]),
         Session.countDocuments({ callType: 'chat' }),
-        Listener.countDocuments({ status: 'pending' }),
-        Listener.countDocuments({ status: 'approved', profileStatus: 'pending' })
+        Listener.aggregate([
+          { $match: { status: 'pending' } },
+          { $lookup: { from: 'users', localField: 'userId', foreignField: '_id', as: 'user' } },
+          { $unwind: '$user' },
+          { $match: { 'user.isDeleted': { $ne: true }, 'user.isBanned': { $ne: true } } },
+          { $count: 'count' }
+        ]).then(resArr => resArr[0]?.count || 0),
+        Listener.aggregate([
+          { $match: { status: 'approved', profileStatus: 'pending' } },
+          { $lookup: { from: 'users', localField: 'userId', foreignField: '_id', as: 'user' } },
+          { $unwind: '$user' },
+          { $match: { 'user.isDeleted': { $ne: true }, 'user.isBanned': { $ne: true } } },
+          { $count: 'count' }
+        ]).then(resArr => resArr[0]?.count || 0)
       ]);
 
       const pendingApprovals = pendingUsersCount + pendingListenersCount;
@@ -452,10 +464,11 @@ class AdminController {
 
   static async getListeners(req, res, next) {
     try {
-      const { status, search, startDate, endDate, page = 1, limit = 50 } = req.query;
+      const { status, search, bestChoice, startDate, endDate, page = 1, limit = 50 } = req.query;
       const filter = {};
 
-      if (status && status !== 'all') filter.status = status;
+      if (status && status !== 'all' && status !== 'deleted') filter.status = status;
+      if (bestChoice === 'true') filter.bestChoice = true;
 
       // Period filter — day-precision; endDate covers the whole day.
       if (startDate || endDate) {
@@ -464,45 +477,58 @@ class AdminController {
         if (endDate) filter.createdAt.$lte = new Date(endDate + 'T23:59:59.999');
       }
 
+      // Only match listeners whose underlying User document still exists (exclude orphaned records)
+      const userQuery = {};
+      if (status === 'deleted') {
+        userQuery.isDeleted = true;
+      } else if (bestChoice === 'true') {
+        userQuery.isDeleted = { $ne: true };
+        userQuery.isBanned = { $ne: true };
+      }
+      if (search) {
+        userQuery.$or = [
+          { name: { $regex: search, $options: 'i' } },
+          { username: { $regex: search, $options: 'i' } },
+          { phone: { $regex: search, $options: 'i' } },
+        ];
+      }
+      const matchingUsers = await User.find(userQuery).select('_id');
+      const validUserIds = matchingUsers.map(u => u._id);
+      filter.userId = { $in: validUserIds };
+
+      const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+      const limitNum = Math.max(parseInt(limit, 10) || 50, 1);
+
       let listeners = await Listener.find(filter)
         .populate('userId', 'name username phone gender dob avatarIndex isBanned isDeleted deletionReason')
         .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(parseInt(limit));
+        .skip((pageNum - 1) * limitNum)
+        .limit(limitNum);
 
-      if (search) {
-        listeners = listeners.filter(l => 
-          l.userId?.name?.toLowerCase().includes(search.toLowerCase()) ||
-          l.userId?.phone?.includes(search)
-        );
-      }
+      // Guard against race where user was deleted between queries
+      listeners = listeners.filter(l => !!l.userId);
 
       const total = await Listener.countDocuments(filter);
 
       // Status tab counts are scoped to the same period + search filters as the
       // list — not global totals — so the badges stay meaningful. Mirrors the
-      // frontend's tab logic (online/pending/approved/verified/bestChoice
-      // exclude banned+deleted; rejected and deleted don't).
+      // frontend's tab logic (online/pending/approved/verified/bestChoice/rejected
+      // exclude banned+deleted; deleted includes deleted).
       const countsFilter = {};
       if (startDate || endDate) countsFilter.createdAt = filter.createdAt;
-      const countsQuery = Listener.find(countsFilter)
-        .populate('userId', 'isBanned isDeleted');
       if (search) {
-        const matchingUsers = await User.find({
-          $or: [
-            { name: { $regex: search, $options: 'i' } },
-            { username: { $regex: search, $options: 'i' } },
-            { phone: { $regex: search, $options: 'i' } },
-          ],
-        }).select('_id');
-        const matchingIds = matchingUsers.map(u => u._id);
-        countsQuery.where('userId').in(matchingIds);
+        countsFilter.userId = { $in: validUserIds };
+      } else {
+        const existingUserIds = await User.find({}).select('_id');
+        countsFilter.userId = { $in: existingUserIds.map(u => u._id) };
       }
-      const countsListeners = await countsQuery;
+      const countsListeners = await Listener.find(countsFilter)
+        .populate('userId', 'isBanned isDeleted');
       const counts = { all: 0, online: 0, pending: 0, approved: 0, verified: 0, bestChoice: 0, rejected: 0, deleted: 0 };
       for (const l of countsListeners) {
-        const isBanned = l.userId?.isBanned || false;
-        const isDeleted = l.userId?.isDeleted || false;
+        if (!l.userId) continue;
+        const isBanned = l.userId.isBanned || false;
+        const isDeleted = l.userId.isDeleted || false;
         counts.all += 1;
         if (isDeleted) counts.deleted += 1;
         if (isDeleted || isBanned) continue;
@@ -546,6 +572,11 @@ class AdminController {
     } catch (err) {
       next(err);
     }
+  }
+
+  static async getBestChoiceListeners(req, res, next) {
+    req.query = { ...req.query, bestChoice: 'true' };
+    return AdminController.getListeners(req, res, next);
   }
 
   static async approveListener(req, res, next) {
@@ -625,86 +656,106 @@ class AdminController {
     }
   }
 
-  static async toggleBanUser(req, res, next) {
-    try {
-      const user = await User.findById(req.params.id);
-      if (!user) throw new AppError('User not found', 404);
+  static async _toggleBanForUser(req, userId) {
+    const user = await User.findById(userId);
+    if (!user) throw new AppError('User not found', 404);
 
-      user.isBanned = !user.isBanned;
-      await user.save();
+    user.isBanned = !user.isBanned;
+    await user.save();
 
-      const { sendNotificationToMultiple } = require('../../utils/notifications');
-      if (user.isBanned) {
-        await Notification.create({
-          recipient: user._id,
-          title: 'Account Suspended ⚠️',
-          body: 'Your account has been suspended by the administrator.',
-          type: 'system',
-        });
-        
-        if (user.pushToken) {
-          try {
-            await sendNotificationToMultiple([user.pushToken], 'Account Suspended ⚠️', 'Your account has been suspended by the administrator.', { type: 'account_ban' });
-          } catch (e) {
-            console.log('Error sending ban push:', e);
-          }
-        }
-        
-        const io = req.app.get('io');
-        if (io) {
-          io.to(`user_${user._id.toString()}`).emit('account_banned', {
-            message: 'Your account has been suspended by the administrator.'
-          });
-        }
-      } else {
-        await Notification.create({
-          recipient: user._id,
-          title: 'Account Restored 🎉',
-          body: 'Your account has been unbanned. You can now log back in.',
-          type: 'system',
-        });
-        
-        if (user.pushToken) {
-          try {
-            await sendNotificationToMultiple([user.pushToken], 'Account Restored 🎉', 'Your account has been unbanned. You can now log back in.', { type: 'account_unban' });
-          } catch (e) {
-            console.log('Error sending unban push:', e);
-          }
+    const { sendNotificationToMultiple } = require('../../utils/notifications');
+    if (user.isBanned) {
+      await Notification.create({
+        recipient: user._id,
+        title: 'Account Suspended ⚠️',
+        body: 'Your account has been suspended by the administrator.',
+        type: 'system',
+      });
+
+      if (user.pushToken) {
+        try {
+          await sendNotificationToMultiple([user.pushToken], 'Account Suspended ⚠️', 'Your account has been suspended by the administrator.', { type: 'account_ban' });
+        } catch (e) {
+          console.log('Error sending ban push:', e);
         }
       }
 
-      await ActivityLog.create({
-        user: 'Admin',
-        action: `${user.isBanned ? 'Banned' : 'Unbanned'} user ${user.name}`,
-        type: 'admin',
-        icon: user.isBanned ? 'ban' : 'checkmark',
-        color: user.isBanned ? '#EF4444' : '#10B981',
+      const io = req.app.get('io');
+      if (io) {
+        io.to(`user_${user._id.toString()}`).emit('account_banned', {
+          message: 'Your account has been suspended by the administrator.',
+        });
+      }
+    } else {
+      await Notification.create({
+        recipient: user._id,
+        title: 'Account Restored 🎉',
+        body: 'Your account has been unbanned. You can now log back in.',
+        type: 'system',
       });
 
+      if (user.pushToken) {
+        try {
+          await sendNotificationToMultiple([user.pushToken], 'Account Restored 🎉', 'Your account has been unbanned. You can now log back in.', { type: 'account_unban' });
+        } catch (e) {
+          console.log('Error sending unban push:', e);
+        }
+      }
+    }
+
+    await ActivityLog.create({
+      user: 'Admin',
+      action: `${user.isBanned ? 'Banned' : 'Unbanned'} user ${user.name}`,
+      type: 'admin',
+      icon: user.isBanned ? 'ban' : 'checkmark',
+      color: user.isBanned ? '#EF4444' : '#10B981',
+    });
+
+    return user;
+  }
+
+  static async toggleBanUser(req, res, next) {
+    try {
+      const user = await AdminController._toggleBanForUser(req, req.params.id);
       return ApiResponse.success(res, { isBanned: user.isBanned }, `User ${user.isBanned ? 'banned' : 'unbanned'}`);
     } catch (err) {
       next(err);
     }
   }
 
-  static async deleteUser(req, res, next) {
+  static async toggleBanListener(req, res, next) {
     try {
-      const user = await User.findByIdAndDelete(req.params.id);
-      if (!user) throw new AppError('User not found', 404);
+      let listener = await Listener.findById(req.params.id).select('userId');
+      if (!listener) {
+        listener = await Listener.findOne({ userId: req.params.id }).select('userId');
+      }
+      const targetUserId = listener ? listener.userId : req.params.id;
+      if (!targetUserId) throw new AppError('Listener user account not found', 404);
 
-      // Optionally clean up listener profile if they have one
-      await Listener.findOneAndDelete({ userId: user._id });
+      const user = await AdminController._toggleBanForUser(req, targetUserId);
+      return ApiResponse.success(res, { isBanned: user.isBanned }, `Listener ${user.isBanned ? 'banned' : 'unbanned'}`);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async _cleanupDeletedAccount(req, userId, activityAction) {
+    if (userId) {
+      await User.updateMany(
+        { favouriteListeners: userId },
+        { $pull: { favouriteListeners: userId } }
+      );
 
       try {
         const PresenceService = require('../services/presenceService');
-        await PresenceService.goOffline(user._id);
+        await PresenceService.goOffline(userId);
       } catch (presenceErr) {
         console.warn('[Admin Delete] Presence offline warning:', presenceErr.message);
       }
 
       const io = req.app.get('io');
       if (io) {
-        const room = `user_${user._id.toString()}`;
+        const room = `user_${userId.toString()}`;
         io.to(room).emit('account_deleted', {
           message: 'Your account has been deleted.',
         });
@@ -713,16 +764,53 @@ class AdminController {
         }, 150);
         if (timer.unref) timer.unref();
       }
+    }
 
-      await ActivityLog.create({
-        user: 'Admin',
-        action: `Deleted user ${user.name} permanently`,
-        type: 'admin',
-        icon: 'trash',
-        color: '#EF4444',
-      });
+    await ActivityLog.create({
+      user: 'Admin',
+      action: activityAction,
+      type: 'admin',
+      icon: 'trash',
+      color: '#EF4444',
+    });
+  }
+
+  static async deleteUser(req, res, next) {
+    try {
+      const user = await User.findByIdAndDelete(req.params.id);
+      if (!user) throw new AppError('User not found', 404);
+
+      await Listener.findOneAndDelete({ userId: user._id });
+      await AdminController._cleanupDeletedAccount(req, user._id, `Deleted user ${user.name} permanently`);
 
       return ApiResponse.success(res, null, 'User deleted permanently');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async deleteListener(req, res, next) {
+    try {
+      let listener = await Listener.findByIdAndDelete(req.params.id);
+      if (!listener) {
+        listener = await Listener.findOneAndDelete({ userId: req.params.id });
+      }
+
+      const targetUserId = listener?.userId || (!listener ? req.params.id : null);
+      const user = targetUserId ? await User.findByIdAndDelete(targetUserId) : null;
+
+      if (!listener && !user) {
+        throw new AppError('Listener not found', 404);
+      }
+
+      const displayName = user?.name || listener?.displayName || 'Unknown';
+      await AdminController._cleanupDeletedAccount(
+        req,
+        user?._id || listener?.userId,
+        `Deleted listener ${displayName} permanently`
+      );
+
+      return ApiResponse.success(res, null, 'Listener deleted permanently');
     } catch (err) {
       next(err);
     }
@@ -734,9 +822,9 @@ class AdminController {
         .populate('userId', 'name username phone email gender avatarIndex isBanned isDeleted deletionReason language coins interests createdAt lastActive')
         .lean();
 
-      if (!listener) throw new AppError('Listener not found', 404);
+      if (!listener || !listener.userId) throw new AppError('Listener not found', 404);
 
-      const user = listener.userId || {};
+      const user = listener.userId;
       const detail = {
         id: listener._id,
         userId: user._id,
@@ -1074,7 +1162,7 @@ class AdminController {
   static async getBannedMembers(req, res, next) {
     try {
       const { startDate, endDate } = req.query;
-      const filter = { isBanned: true };
+      const filter = { isBanned: true, isDeleted: { $ne: true } };
 
       // Period filter — day-precision; endDate covers the whole day. Matched on
       // updatedAt, which is updated when the ban is applied (the list already
@@ -1469,11 +1557,18 @@ class AdminController {
       const PayoutRequest = require('../models/PayoutRequest');
       const Listener = require('../models/listenerModel');
       const MemberReport = require('../models/MemberReport');
-      const [pendingPayouts, pendingApprovals, pendingReports] = await Promise.all([
+      const [pendingPayouts, pendingApprovalsAgg, pendingReports] = await Promise.all([
         PayoutRequest.countDocuments({ status: 'pending' }),
-        Listener.countDocuments({ status: 'approved', profileStatus: 'pending' }),
+        Listener.aggregate([
+          { $match: { status: 'approved', profileStatus: 'pending' } },
+          { $lookup: { from: 'users', localField: 'userId', foreignField: '_id', as: 'user' } },
+          { $unwind: '$user' },
+          { $match: { 'user.isDeleted': { $ne: true }, 'user.isBanned': { $ne: true } } },
+          { $count: 'count' }
+        ]).then(resArr => resArr[0]?.count || 0),
         MemberReport.countDocuments({ status: 'pending' }),
       ]);
+      const pendingApprovals = pendingApprovalsAgg;
       return ApiResponse.success(res, { pendingPayouts, pendingApprovals, pendingReports }, 'Badge counts retrieved');
     } catch (err) {
       next(err);
@@ -1722,11 +1817,16 @@ class AdminController {
         filter.profileStatus = status;
       }
 
-      const listeners = await Listener.find(filter)
-        .populate('userId', 'name username phone gender avatarIndex isBanned')
+      const activeUsers = await User.find({ isDeleted: { $ne: true } }).select('_id');
+      filter.userId = { $in: activeUsers.map(u => u._id) };
+
+      let listeners = await Listener.find(filter)
+        .populate('userId', 'name username phone gender avatarIndex isBanned isDeleted')
         .sort({ profileSubmittedAt: -1 })
         .skip((page - 1) * limit)
         .limit(parseInt(limit));
+
+      listeners = listeners.filter(l => l.userId && !l.userId.isDeleted);
 
       const total = await Listener.countDocuments(filter);
 

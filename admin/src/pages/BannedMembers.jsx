@@ -91,7 +91,7 @@ export default function BannedMembers() {
     setUnbanning(id)
     setConfirmTarget(null)
     try {
-      if (confirmTarget.role === 'listener') {
+      if (String(confirmTarget.role || '').toUpperCase() === 'LISTENER') {
         await adminAPI.toggleBanListener(id)
       } else {
         await adminAPI.toggleBanUser(id)

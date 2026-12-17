@@ -33,7 +33,7 @@ export default function BestChoice() {
   const fetchBestChoice = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await adminAPI.getListeners({ bestChoice: true })
+      const res = await adminAPI.getListeners({ bestChoice: true, limit: 200 })
       const responseData = res.data || res || {}
       const allListeners = responseData.listeners || responseData || []
       const bestChoiceListeners = Array.isArray(allListeners) 
@@ -61,8 +61,13 @@ export default function BestChoice() {
       setSearching(true)
       try {
         const res = await adminAPI.getListeners({ search: searchQuery, limit: 50 })
-        const data = res.data || res.listeners || res || []
-        setSearchResults(Array.isArray(data) ? data : [])
+        const responseData = res.data || res || {}
+        const list = responseData.listeners || (Array.isArray(responseData) ? responseData : [])
+        setSearchResults(
+          Array.isArray(list)
+            ? list.filter(l => !l.isDeleted && !l.isBanned)
+            : []
+        )
       } catch {
         setSearchResults([])
       } finally {
@@ -77,11 +82,12 @@ export default function BestChoice() {
     setActionLoading(id)
     try {
       await adminAPI.toggleBestChoice(id)
-      if (listener.isBestChoice) {
+      const currentlyBestChoice = !!(listener.isBestChoice || listener.bestChoice)
+      if (currentlyBestChoice) {
         setListeners(prev => prev.filter(l => (l._id || l.id) !== id))
         setToast({ visible: true, message: `${listener.name} removed from Best Choice`, type: 'success' })
       } else {
-        const updated = { ...listener, isBestChoice: true }
+        const updated = { ...listener, isBestChoice: true, bestChoice: true }
         setListeners(prev => [...prev, updated])
         setSearchResults(prev => prev.filter(r => (r._id || r.id) !== id))
         setToast({ visible: true, message: `${listener.name} added as Best Choice`, type: 'success' })

@@ -87,7 +87,7 @@ export default function Listeners() {
   const fetchListeners = useCallback(async (params = {}) => {
     setLoading(true)
     try {
-      const res = await adminAPI.getListeners({ limit: 100, ...params })
+      const res = await adminAPI.getListeners({ limit: 500, ...params })
       const responseData = res.data || res || {}
       const listenersList = responseData.listeners || responseData || []
       setListeners(Array.isArray(listenersList) ? listenersList : [])
@@ -122,13 +122,6 @@ export default function Listeners() {
     fetchListeners({ startDate, endDate, search: debouncedSearch })
   }, [fetchListeners, startDate, endDate, debouncedSearch])
 
-  // Tab changes only filter the already-loaded list client-side; the debounced
-  // search effect above handles search-driven refetches. Bumping refreshKey on
-  // every keystroke would race an unfiltered fetch against the debounced one.
-  useEffect(() => {
-    setRefreshKey(k => k + 1)
-  }, [activeTab])
-
   const handlePresetPeriod = (days) => {
     if (days === 'all') {
       setStartDate('')
@@ -158,21 +151,28 @@ export default function Listeners() {
     if (activeTab === 'Approved') return l.status === 'approved' && !l.isBanned && !l.isDeleted
     if (activeTab === 'Verified') return l.isVerified && !l.isBanned && !l.isDeleted
     if (activeTab === 'Best Choice') return l.isBestChoice && !l.isBanned && !l.isDeleted
-    if (activeTab === 'Rejected') return l.status === 'rejected'
+    if (activeTab === 'Rejected') return l.status === 'rejected' && !l.isBanned && !l.isDeleted
     if (activeTab === 'Deleted') return l.isDeleted
     return true
   })
 
   const handleOpenDetail = async (listener) => {
+    const targetId = listener._id || listener.id
     try {
-      const res = await adminAPI.getListenerDetail(listener._id || listener.id)
+      const res = await adminAPI.getListenerDetail(targetId)
       const detail = res.data || res.listener || res
       if (detail && typeof detail === 'object') {
         setSelectedListener({ ...listener, ...detail })
       } else {
         setSelectedListener({ ...listener })
       }
-    } catch {
+    } catch (e) {
+      if (e?.status === 404) {
+        setListeners(prev => prev.filter(item => (item._id || item.id) !== targetId))
+        setRefreshKey(k => k + 1)
+        setToast({ visible: true, message: 'Listener no longer exists — list refreshed', type: 'error' })
+        return
+      }
       setSelectedListener({ ...listener })
     }
   }
@@ -186,9 +186,14 @@ export default function Listeners() {
     setToast({ visible: true, message: wasBanned ? 'Listener unbanned' : 'Listener banned', type: 'success' })
   }
 
-  const handleDeleteCallback = (id) => {
+  const handleDeleteCallback = (id, customError) => {
+    setListeners(prev => prev.filter(item => (item._id || item.id) !== id))
     setRefreshKey(k => k + 1)
-    setToast({ visible: true, message: 'Listener deleted', type: 'success' })
+    setToast({
+      visible: true,
+      message: customError || 'Listener deleted permanently',
+      type: customError ? 'error' : 'success',
+    })
   }
 
   const handleRefresh = () => {
@@ -228,7 +233,7 @@ export default function Listeners() {
             padding: '2px 10px', borderRadius: 10,
             backgroundColor: 'var(--accent-mid)',
           }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent)' }}>{listeners.length}</span>
+            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent)' }}>{filteredListeners.length}</span>
           </div>
         </div>
       </div>
