@@ -116,6 +116,12 @@ class CallService {
       if (!systemSettings || systemSettings.sampleListenersEnabled !== false) {
         const sample = await SampleListener.findOne({ _id: listenerIdStr, isEnabled: true }).lean().catch(() => null);
         if (sample) {
+          const SampleBusyService = require('./sampleBusyService');
+          const enabledSamples = await SampleListener.find({ isEnabled: true }).select('_id').lean().catch(() => [sample]);
+          const busyState = SampleBusyService.getBusyStatus(sample._id.toString(), enabledSamples);
+          if (busyState.isBusy) {
+            throw new AppError('Listener is currently busy on another call', 400);
+          }
           const sampleAllowed =
             (callType === 'audio' && sample.audioEnabled !== false) ||
             (callType === 'video' && sample.videoEnabled === true);

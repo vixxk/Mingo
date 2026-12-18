@@ -361,6 +361,12 @@ class ChatController {
             if (!settings || settings.sampleListenersEnabled !== false) {
               const sample = await SampleListener.findOne({ _id: targetId, isEnabled: true });
               if (sample) {
+                const SampleBusyService = require('../services/sampleBusyService');
+                const enabledSamples = await SampleListener.find({ isEnabled: true }).select('_id').lean().catch(() => [sample]);
+                const busyState = SampleBusyService.getBusyStatus(sample._id.toString(), enabledSamples);
+                if (busyState.isBusy) {
+                  return ApiResponse.badRequest(res, 'Listener is currently busy');
+                }
                 if (sample.chatEnabled === false) {
                   return ApiResponse.badRequest(res, 'Chat is disabled for this listener');
                 }

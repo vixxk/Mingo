@@ -1,6 +1,7 @@
 const { redis, REDIS_KEYS } = require('../config/redis');
 const Listener = require('../models/listenerModel');
 const SampleListener = require('../models/SampleListener');
+const SampleBusyService = require('./sampleBusyService');
 const SystemSettings = require('../models/SystemSettings');
 const AppError = require('../utils/appError');
 
@@ -78,9 +79,11 @@ class ListenerService {
       await SampleListener.ensureSeeded(settings);
       if (settings.sampleListenersEnabled !== false) {
         const samples = await SampleListener.find({ isEnabled: true }).lean();
+        const busyMap = SampleBusyService.getBusyMap(samples);
         for (const s of samples) {
           const sampleIdStr = s._id.toString();
           if (blockedUserIds.includes(sampleIdStr)) continue;
+          const busyState = busyMap.get(sampleIdStr);
           const sampleLanguages = Array.isArray(s.languages) && s.languages.length > 0 ? s.languages : ['Hindi'];
           const speaksUserLanguage = sampleLanguages.some(
             (lang) => lang && lang.toLowerCase() === userLanguage.toLowerCase()
@@ -98,8 +101,8 @@ class ListenerService {
             rating,
             totalSessions,
             isOnline: true,
-            isBusy: false,
-            busySince: null,
+            isBusy: Boolean(busyState?.isBusy),
+            busySince: busyState?.busySince || null,
             isVerified: s.isVerified !== false,
             bestChoice: !!s.bestChoice,
             audioEnabled: s.audioEnabled !== false,
@@ -142,6 +145,8 @@ class ListenerService {
         await SampleListener.ensureSeeded(settings).catch(() => {});
         const sample = await SampleListener.findOne({ _id: listenerId, isEnabled: true }).lean().catch(() => null);
         if (sample) {
+          const enabledSamples = await SampleListener.find({ isEnabled: true }).select('_id').lean().catch(() => [sample]);
+          const busyState = SampleBusyService.getBusyStatus(sample._id.toString(), enabledSamples);
           return {
             id: sample._id,
             name: sample.name,
@@ -152,6 +157,8 @@ class ListenerService {
             rating: sample.rating || 4.8,
             totalSessions: sample.totalSessions || 45,
             isOnline: true,
+            isBusy: busyState.isBusy,
+            busySince: busyState.busySince,
             verified: sample.isVerified !== false,
             bestChoice: !!sample.bestChoice,
             introAudioUrl: null,
