@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { authAPI, listenerAPI, userAPI } from '../../utils/api';
+import { authAPI, listenerAPI, userAPI, clearLocalAuthSession } from '../../utils/api';
 import { socketService } from '../../utils/socket';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ms, s, vs } from '../../utils/responsive';
@@ -29,7 +29,8 @@ import { restartApp } from '../../utils/restartApp';
 import { BRAND } from '../../utils/brand';
 
 const MENU_ITEMS = [
-  { id: '17', label: 'Payout', icon: 'wallet-outline', route: '/(listener)/payout' },
+  { id: '17', label: 'Payout', icon: 'wallet-outline', route: '/payout' },
+  { id: '19', label: 'Payout History & Updates', icon: 'cash-outline', route: '/payout-history' },
   { id: '2', label: 'Transactions', icon: 'receipt-outline', route: '/transactions' },
   { id: '3', label: 'Language Settings', icon: 'globe-outline', route: '/language?fromSettings=true' },
   { id: '5', label: 'Help & Support', icon: 'headset-outline', route: '/help-support' },
@@ -220,7 +221,7 @@ export default function ListenerProfileScreen() {
   const confirmLogout = async () => {
     try {
       // Clear keys first
-      await AsyncStorage.multiRemove(['userToken', 'token', 'user', 'listenerStatus', 'isAdmin', 'userGender', 'userAvatarIndex', 'userName']);
+      await clearLocalAuthSession();
       
       // Set listener offline before logging out
       try {

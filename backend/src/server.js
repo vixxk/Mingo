@@ -12,6 +12,14 @@ const PORT = config.port;
 const startServer = async () => {
   
   await connectDB();
+
+  // Keep partial unique indexes in sync so deleted accounts never block re-signup
+  try {
+    const User = require('./models/userModel');
+    await User.syncIndexes();
+  } catch (idxErr) {
+    console.warn('[Startup] User index sync warning:', idxErr.message);
+  }
   
   // Seed initial gifts
   const GiftService = require('./services/giftService');

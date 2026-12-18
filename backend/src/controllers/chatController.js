@@ -1,6 +1,8 @@
 const Conversation = require('../models/conversationModel');
 const Message = require('../models/messageModel');
 const User = require('../models/userModel');
+const SampleListener = require('../models/SampleListener');
+const SystemSettings = require('../models/SystemSettings');
 const ApiResponse = require('../utils/apiResponse');
 const BRAND = require('../config/brand');
 
@@ -25,8 +27,17 @@ class ChatController {
         participants: userId
       })
       .populate('participants', 'name username avatarIndex gender profileImage role')
+      .populate('sampleListenerId', 'name gender avatarIndex isEnabled audioEnabled videoEnabled chatEnabled')
       .populate('lastMessage')
       .sort({ updatedAt: -1 });
+
+      let sampleGlobalEnabled = true;
+      if (conversations.some(c => !!c.sampleListenerId)) {
+        const settings = await SystemSettings.getSettings().catch(() => null);
+        if (settings && settings.sampleListenersEnabled === false) {
+          sampleGlobalEnabled = false;
+        }
+      }
 
       const cards = [];
 
@@ -61,29 +72,36 @@ class ChatController {
           return (sUserId === p0Id && sListenerId === p1Id) || (sUserId === p1Id && sListenerId === p0Id);
         });
 
-        const otherUser = conv.participants.find(p => p._id.toString() !== userId);
+        const otherUser = conv.participants.find(p => p && p._id.toString() !== userId);
+        const sample = conv.sampleListenerId || null;
+        const isSampleConv = !!sample;
         const unreadCount = conv.unreadCount ? (conv.unreadCount.get(userId) || 0) : 0;
-        const isSupport = otherUser && (otherUser.role === 'ADMIN' || otherUser.role.endsWith('_ADMIN'));
+        const isSupport = !isSampleConv && otherUser && (otherUser.role === 'ADMIN' || otherUser.role.endsWith('_ADMIN'));
 
         if (convSessions.length === 0) {
           // No sessions at all: push a default card
           cards.push({
             id: conv._id,
-            otherUserId: otherUser?._id?.toString(),
+            otherUserId: isSampleConv ? sample._id.toString() : otherUser?._id?.toString(),
             sessionId: null,
-            name: isSupport ? BRAND.supportName : (otherUser?.name || otherUser?.username || 'Unknown'),
+            name: isSampleConv
+              ? (sample.name || 'Listener')
+              : (isSupport ? BRAND.supportName : (otherUser?.name || otherUser?.username || 'Unknown')),
             // TukTuk: name: isSupport ? 'TukTuk Support' : ...
-            gender: otherUser?.gender,
-            avatarIndex: otherUser?.avatarIndex,
-            image: otherUser?.profileImage,
+            gender: isSampleConv ? (sample.gender || 'Female') : otherUser?.gender,
+            avatarIndex: isSampleConv ? (sample.avatarIndex || 0) : otherUser?.avatarIndex,
+            image: isSampleConv ? null : otherUser?.profileImage,
             // Only real messages belong on the card — a system prompt (e.g.
             // "Please recharge") would preview a page that can't render it.
             lastMessage: (conv.lastMessage && conv.lastMessage.senderModel !== 'System' ? conv.lastMessage.content : null) || 'Say hello!',
             time: conv.lastMessage?.createdAt || conv.updatedAt,
             unread: unreadCount,
-            isOnline: !!listenerOnlineMap[otherUser?._id?.toString()],
+            isOnline: isSampleConv
+              ? (sampleGlobalEnabled && sample.isEnabled !== false)
+              : !!listenerOnlineMap[otherUser?._id?.toString()],
             sessionStatus: 'none',
-            isAdmin: isSupport
+            isAdmin: isSupport,
+            isSample: isSampleConv,
           });
           continue;
         }
@@ -329,6 +347,32 @@ class ChatController {
               freeMessageUsed: {}
             });
           }
+        } else {
+          // Check if targetId belongs to an enabled SampleListener profile
+          conversation = await Conversation.findOne({
+            participants: req.user.id,
+            sampleListenerId: targetId,
+          }) || await Conversation.findOne({
+            participants: { $all: [req.user.id, targetId] }
+          });
+
+          if (!conversation) {
+            const settings = await SystemSettings.getSettings().catch(() => null);
+            if (!settings || settings.sampleListenersEnabled !== false) {
+              const sample = await SampleListener.findOne({ _id: targetId, isEnabled: true });
+              if (sample) {
+                if (sample.chatEnabled === false) {
+                  return ApiResponse.badRequest(res, 'Chat is disabled for this listener');
+                }
+                conversation = await Conversation.create({
+                  participants: [req.user.id, sample._id],
+                  sampleListenerId: sample._id,
+                  unreadCount: {},
+                  freeMessageUsed: {}
+                });
+              }
+            }
+          }
         }
       }
 
@@ -467,9 +511,30 @@ class ChatController {
       }
 
       let isSupport = false;
+      let isSampleConv = Boolean(conversation.sampleListenerId);
       let otherUser = null;
       const otherParticipantId = conversation.participants.find(p => p.toString() !== req.user.id.toString());
-      if (otherParticipantId) {
+      if (isSampleConv) {
+        const sampleDoc = await SampleListener.findById(conversation.sampleListenerId).lean();
+        if (sampleDoc) {
+          const settings = await SystemSettings.getSettings().catch(() => null);
+          const sampleOnline = (!settings || settings.sampleListenersEnabled !== false) && sampleDoc.isEnabled !== false;
+          otherUser = {
+            id: sampleDoc._id,
+            name: sampleDoc.name,
+            username: sampleDoc.name.toLowerCase().replace(/[^a-z0-9]+/g, ''),
+            avatarIndex: sampleDoc.avatarIndex || 0,
+            gender: sampleDoc.gender || 'Female',
+            profileImage: null,
+            role: 'LISTENER',
+            isSample: true,
+            isOnline: sampleOnline,
+            audioEnabled: sampleDoc.audioEnabled !== false,
+            videoEnabled: sampleDoc.videoEnabled !== false,
+            chatEnabled: sampleDoc.chatEnabled !== false,
+          };
+        }
+      } else if (otherParticipantId) {
         const otherUserObj = await User.findById(otherParticipantId).select('name username avatarIndex gender profileImage role');
         if (otherUserObj) {
           if (otherUserObj.role === 'ADMIN' || otherUserObj.role.endsWith('_ADMIN')) {
@@ -484,6 +549,27 @@ class ChatController {
             profileImage: otherUserObj.profileImage,
             role: otherUserObj.role,
           };
+        } else {
+          const fallbackSample = await SampleListener.findById(otherParticipantId).lean().catch(() => null);
+          if (fallbackSample) {
+            isSampleConv = true;
+            const settings = await SystemSettings.getSettings().catch(() => null);
+            const sampleOnline = (!settings || settings.sampleListenersEnabled !== false) && fallbackSample.isEnabled !== false;
+            otherUser = {
+              id: fallbackSample._id,
+              name: fallbackSample.name,
+              username: fallbackSample.name.toLowerCase().replace(/[^a-z0-9]+/g, ''),
+              avatarIndex: fallbackSample.avatarIndex || 0,
+              gender: fallbackSample.gender || 'Female',
+              profileImage: null,
+              role: 'LISTENER',
+              isSample: true,
+              isOnline: sampleOnline,
+              audioEnabled: fallbackSample.audioEnabled !== false,
+              videoEnabled: fallbackSample.videoEnabled !== false,
+              chatEnabled: fallbackSample.chatEnabled !== false,
+            };
+          }
         }
       }
 
@@ -493,7 +579,8 @@ class ChatController {
         chatSession: returnedChatSession,
         messages,
         otherUser,
-        isAdmin: isSupport
+        isAdmin: isSupport,
+        isSample: isSampleConv,
       }, 'Conversation initiated successfully');
     } catch (err) {
       next(err);

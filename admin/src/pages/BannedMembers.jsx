@@ -4,6 +4,7 @@ import {
   IoChevronBack, IoShieldCheckmark, IoBan, IoSearch,
 } from 'react-icons/io5'
 import { adminAPI } from '../utils/api'
+import { sortByLatest } from '../utils/sortByLatest'
 import ToastNotification from '../components/shared/ToastNotification'
 import { Skeleton } from '../components/admin/Skeleton'
 import { DateRangeFilterBar } from '../components/admin/DateRangeFilter'
@@ -46,7 +47,7 @@ export default function BannedMembers() {
       if (endDate) params.endDate = endDate
       const res = await adminAPI.getBannedMembers(params)
       const data = res.data || res || []
-      setMembers(Array.isArray(data) ? data : [])
+      setMembers(sortByLatest(Array.isArray(data) ? data : [], ['updatedAt', 'createdAt']))
     } catch (e) {
       setToast({ visible: true, message: e.message || 'Failed to load banned members', type: 'error' })
     } finally {

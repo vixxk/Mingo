@@ -1,5 +1,6 @@
 import { useState, useEffect, useSyncExternalStore } from 'react'
 import { adminAPI } from '../utils/api'
+import { sortByLatest } from '../utils/sortByLatest'
 import { Skeleton } from '../components/admin/Skeleton'
 import { IoAdd, IoTrash, IoPencil, IoEye, IoEyeOff, IoImage, IoImages, IoClose, IoChevronBack, IoCheckmarkCircle, IoAlertCircle, IoTimer } from 'react-icons/io5'
 import { useNavigate } from 'react-router-dom'
@@ -38,7 +39,7 @@ export default function Ads() {
   const fetchAds = async () => {
     try {
       const res = await adminAPI.getAds()
-      setAds(res.data)
+      setAds(sortByLatest(res.data || [], ['createdAt', 'updatedAt']))
     } catch (e) {
       console.error('Failed to fetch ads', e)
     } finally {

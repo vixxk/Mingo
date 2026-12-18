@@ -5,6 +5,7 @@ import {
   IoSearch, IoChevronBack, IoTimeOutline, IoCash,
 } from 'react-icons/io5'
 import { adminAPI } from '../utils/api'
+import { sortByLatest } from '../utils/sortByLatest'
 import { Skeleton } from '../components/admin/Skeleton'
 import { DateRangeFilterBar } from '../components/admin/DateRangeFilter'
 
@@ -174,10 +175,10 @@ export default function Sessions() {
 
       const res = await adminAPI.getSessions(params)
       const data = res.data || res
-      const list = data.sessions || data.results || data || []
+      const list = sortByLatest(data.sessions || data.results || data || [], ['startTime', 'createdAt', 'updatedAt'])
 
       if (isLoadMore) {
-        setSessions(prev => [...prev, ...list])
+        setSessions(prev => sortByLatest([...prev, ...list], ['startTime', 'createdAt', 'updatedAt']))
       } else {
         setSessions(list)
       }

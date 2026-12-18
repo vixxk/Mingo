@@ -53,6 +53,13 @@ class CallController {
   static async getSession(req, res, next) {
     try {
       const { sessionId } = req.params;
+      if (sessionId && String(sessionId).startsWith('sample_')) {
+        return ApiResponse.success(res, {
+          _id: sessionId,
+          status: 'active',
+          isSample: true,
+        }, 'Session details retrieved');
+      }
       const mongoose = require('mongoose');
       if (!sessionId || sessionId === 'undefined' || sessionId === 'null' || !mongoose.Types.ObjectId.isValid(sessionId)) {
         throw new AppError('Invalid or missing session ID', 400);

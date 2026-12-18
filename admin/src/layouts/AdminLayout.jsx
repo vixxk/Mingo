@@ -7,13 +7,13 @@ import { BRAND } from '../config/brand'
 import {
   IoGrid, IoPeople, IoHeadset, IoCall, IoShieldCheckmark,
   IoSettings, IoLogOut, IoMenu, IoChevronForward, IoClose, IoChevronBack, IoImage,
-  IoChatbubble, IoCash, IoFlag, IoDownload, IoReceipt,
+  IoChatbubble, IoCash, IoFlag, IoDownload, IoReceipt, IoSparkles,
 } from 'react-icons/io5'
 
 const navItems = [
   { to: '/', icon: IoGrid, label: 'Dashboard' },
   { to: '/users', icon: IoPeople, label: 'Users' },
-  { to: '/listeners', icon: IoHeadset, label: 'Listeners' },
+  { to: '/listeners', icon: IoHeadset, label: 'Listeners', badgeKey: 'pendingListeners' },
   { to: '/sessions', icon: IoCall, label: 'Sessions' },
   { to: '/chat-logs', icon: IoChatbubble, label: 'Chat Logs' },
   { to: '/transactions', icon: IoReceipt, label: 'Transactions' },
@@ -22,6 +22,7 @@ const navItems = [
   { to: '/payouts', icon: IoCash, label: 'Payouts', badgeKey: 'pendingPayouts' },
   { to: '/exports', icon: IoDownload, label: 'Exports' },
   { to: '/settings', icon: IoSettings, label: 'Settings' },
+  { to: '/promotions', icon: IoSparkles, label: 'Promos & Samples' },
   { to: '/ads', icon: IoImage, label: 'Ads' },
 ]
 
@@ -66,7 +67,7 @@ export default function AdminLayout() {
   })
   const [hoveredItem, setHoveredItem] = useState(null)
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 })
-  const [badges, setBadges] = useState({ pendingPayouts: 0, pendingApprovals: 0, pendingReports: 0 })
+  const [badges, setBadges] = useState({ pendingPayouts: 0, pendingApprovals: 0, pendingReports: 0, pendingListeners: 0 })
 
   const fetchBadges = useCallback(async () => {
     try {

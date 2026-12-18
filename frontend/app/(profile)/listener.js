@@ -31,7 +31,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ms, s, vs, SCREEN_WIDTH, SCREEN_HEIGHT, hp, wp } from '../../utils/responsive';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import FloatingCoin from '../../components/shared/FloatingCoin';
-import { userAPI, authAPI } from '../../utils/api';
+import { userAPI, authAPI, clearLocalAuthSession } from '../../utils/api';
 import LogoutPopup from '../../components/shared/LogoutPopup';
 import ToastNotification from '../../components/shared/ToastNotification';
 import ConfirmSwitchRolePopup from '../../components/shared/ConfirmSwitchRolePopup';
@@ -79,25 +79,11 @@ const MAX_DOC_BYTES = 10 * 1024 * 1024;
 
 const VERIFICATION_DOCS = [
   {
-    key: 'aadhar',
-    label: 'Aadhar Card',
-    required: true,
-    hint: 'Upload image (JPG/PNG) or PDF',
-    icon: 'card-outline',
-  },
-  {
     key: 'pan',
     label: 'PAN Card',
     required: true,
-    hint: 'Upload image (JPG/PNG) or PDF',
+    hint: 'Upload clear photo (JPG/PNG) or PDF',
     icon: 'id-card-outline',
-  },
-  {
-    key: 'voter',
-    label: 'Voter Card',
-    required: false,
-    hint: 'Optional — image (JPG/PNG) or PDF',
-    icon: 'document-text-outline',
   },
 ];
 
@@ -238,7 +224,7 @@ const LegalDisclaimerModal = ({ visible, accepted, onToggleAccept, onCancel, onC
 
         <View style={styles.legalDeclarationBox}>
           <Text style={styles.legalDeclarationText}>
-            I hereby confirm that all documents uploaded by me, including my PAN Card, Aadhaar Card, Voter ID, or any other identity documents, are genuine, valid, accurate, and belong to me.
+            I hereby confirm that the PAN Card and any other identity documents uploaded by me are genuine, valid, accurate, and belong to me.
           </Text>
           <View style={styles.legalDeclarationDivider} />
           <View style={styles.legalPenaltyRow}>
@@ -436,7 +422,7 @@ export default function ListenerScreen() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [soundInstance, setSoundInstance] = useState(null);
   const [recordingState, setRecordingState] = useState('idle');
-  const [selectedDocs, setSelectedDocs] = useState({ aadhar: null, pan: null, voter: null });
+  const [selectedDocs, setSelectedDocs] = useState({ pan: null });
   const [pickerSlot, setPickerSlot] = useState(null);
   const [showLegalModal, setShowLegalModal] = useState(false);
   const [legalAccepted, setLegalAccepted] = useState(false);
@@ -665,8 +651,8 @@ export default function ListenerScreen() {
     setUploading(true);
     try {
       if (!recordingUri) { showToast('Please record a voice sample first.', 'error'); setUploading(false); return; }
-      if (!selectedDocs.aadhar || !selectedDocs.pan) {
-        showToast('Aadhar Card and PAN Card are mandatory.', 'error');
+      if (!selectedDocs.pan) {
+        showToast('PAN Card document is mandatory.', 'error');
         setUploading(false);
         return;
       }
@@ -679,7 +665,7 @@ export default function ListenerScreen() {
       const { uploadUrl: audioUploadUrl, fileUrl: audioFileUrl } = audioUrlRes.data;
       await uploadFileToPresignedUrl(recordingUri, audioUploadUrl, contentType, 'intro audio');
 
-      // 2. Upload selected verification documents (Aadhar, PAN, and optional Voter Card)
+      // 2. Upload PAN Card verification document
       const uploadedDocs = [];
       for (const slot of VERIFICATION_DOCS) {
         const doc = selectedDocs[slot.key];
@@ -750,14 +736,6 @@ export default function ListenerScreen() {
     if (uploading) return;
     if (!recordingUri) {
       showToast('Please record your voice sample first.', 'error');
-      return;
-    }
-    if (!selectedDocs.aadhar && !selectedDocs.pan) {
-      showToast('Please upload your Aadhar Card and PAN Card.', 'error');
-      return;
-    }
-    if (!selectedDocs.aadhar) {
-      showToast('Aadhar Card document is mandatory.', 'error');
       return;
     }
     if (!selectedDocs.pan) {
@@ -841,7 +819,7 @@ export default function ListenerScreen() {
   const confirmLogout = async () => {
     setLoggingOut(true);
     try {
-      await AsyncStorage.multiRemove(['userToken', 'token', 'user', 'listenerStatus', 'isAdmin', 'userGender', 'userAvatarIndex', 'userName']);
+      await clearLocalAuthSession();
       try { await authAPI.logout(); } catch (apiErr) {}
       setShowLogoutPopup(false);
       setTimeout(() => router.replace('/welcome'), 300);
@@ -872,7 +850,7 @@ export default function ListenerScreen() {
 
   const showVoiceSection = !listenerStatus || listenerStatus === 'rejected';
   const activePickerMeta = VERIFICATION_DOCS.find((d) => d.key === pickerSlot);
-  const canSubmit = Boolean(recordingUri && selectedDocs.aadhar && selectedDocs.pan);
+  const canSubmit = Boolean(recordingUri && selectedDocs.pan);
 
   return (
     <View style={styles.container}>
@@ -1071,7 +1049,7 @@ export default function ListenerScreen() {
           <View style={styles.docsSection}>
             <Text style={styles.sectionTitle}>2. Identity Verification</Text>
             <Text style={styles.sectionDesc}>
-              Upload clear photos or PDFs. Aadhar Card and PAN Card are mandatory; Voter Card is optional.
+              Upload a clear photo or PDF of your PAN Card.
             </Text>
 
             <View style={styles.docsList}>
@@ -1182,16 +1160,8 @@ export default function ListenerScreen() {
               {recordingUri ? '✓ Voice' : '○ Voice'}
             </Text>
             <Text style={styles.checklistDot}>•</Text>
-            <Text style={[styles.checklistPill, selectedDocs.aadhar && styles.checklistPillDone]}>
-              {selectedDocs.aadhar ? '✓ Aadhar' : '○ Aadhar'}
-            </Text>
-            <Text style={styles.checklistDot}>•</Text>
             <Text style={[styles.checklistPill, selectedDocs.pan && styles.checklistPillDone]}>
-              {selectedDocs.pan ? '✓ PAN' : '○ PAN'}
-            </Text>
-            <Text style={styles.checklistDot}>•</Text>
-            <Text style={[styles.checklistPill, selectedDocs.voter && styles.checklistPillDone]}>
-              {selectedDocs.voter ? '✓ Voter' : 'Voter (Opt)'}
+              {selectedDocs.pan ? '✓ PAN Card' : '○ PAN Card'}
             </Text>
           </View>
           <TouchableOpacity

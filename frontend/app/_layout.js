@@ -13,17 +13,27 @@ import {
   PlayfairDisplay_700Bold_Italic, 
   PlayfairDisplay_400Regular_Italic 
 } from '@expo-google-fonts/playfair-display';
-import { View, ActivityIndicator, Alert, AppState, Platform } from 'react-native';
+import { View, ActivityIndicator, Alert, AppState, Platform, DeviceEventEmitter } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { addNotificationReceivedListener, addNotificationResponseReceivedListener, dismissCallNotification } from '../utils/notifications';
+import {
+  addNotificationReceivedListener,
+  addNotificationResponseReceivedListener,
+  dismissCallNotification,
+  ensureAndroidNotificationChannels,
+  presentLocalSystemNotification,
+  buildPayoutNotificationKey,
+  markSystemNotificationSeen,
+} from '../utils/notifications';
 import { socketService } from '../utils/socket';
 import { incomingCallNative, onIncomingCallAction } from '../utils/incomingCall';
-import { callAPI, walletAPI } from '../utils/api';
+import { callAPI, walletAPI, clearLocalAuthSession } from '../utils/api';
 import { iapService } from '../utils/iap';
 import IncomingCallPopup from '../components/shared/IncomingCallPopup';
 import CallCancelledPopup from '../components/shared/CallCancelledPopup';
 import InsufficientBalancePopup from '../components/shared/InsufficientBalancePopup';
 import WelcomePopup from '../components/shared/WelcomePopup';
+import PaymentStateOverlay from '../components/shared/PaymentStateOverlay';
+import { useDirectPlayPurchase } from '../utils/useDirectPlayPurchase';
 import { BRAND } from '../utils/brand';
 
 
@@ -55,6 +65,12 @@ function RootLayout() {
   // on first — home, chat (active-session redirect), etc.
   const [showWelcomePopup, setShowWelcomePopup] = useState(false);
   const pathname = usePathname();
+  const {
+    paymentOverlay,
+    startDirectPurchase,
+    retryPurchase,
+    closeOverlay,
+  } = useDirectPlayPurchase();
 
   useEffect(() => {
     const checkWelcome = async () => {
@@ -157,6 +173,26 @@ function RootLayout() {
     if (acceptedCall.sessionId) handledCallIdsRef.current.add(String(acceptedCall.sessionId));
     if (acceptedCall.roomId) handledCallIdsRef.current.add(String(acceptedCall.roomId));
     setIncomingCalls([]);
+
+    // Simulated empty-wallet call: disconnect immediately once answered and show Admin promo popup
+    if (acceptedCall.isSimulated) {
+      incomingCallNative.stopIncomingCall();
+      setRechargeGate({
+        callerName: acceptedCall.callerName || 'Listener',
+        callType: acceptedCall.callType || 'audio',
+        balance: 0,
+        isSimulatedPromo: true,
+        title: acceptedCall.popupTitle || 'Oops! Low Balance',
+        subtitle: acceptedCall.popupMessage || "You don't have enough coins for this call. Recharge ₹49 and get benefits worth ₹59.",
+        buttonLabel: acceptedCall.ctaText || 'Recharge ₹49 Now',
+        offerCoins: Number(acceptedCall.offerCoins) || 75,
+        offerOriginalPrice: Number(acceptedCall.benefitAmount) || 59,
+        offerPrice: Number(acceptedCall.rechargeAmount) || 49,
+        packageId: acceptedCall.packageId || '14',
+        googleProductId: acceptedCall.googleProductId || 'mingo_coins_75',
+      });
+      return;
+    }
 
     // Ensure socket is connected before emitting events
     await socketService.connect();
@@ -290,6 +326,10 @@ function RootLayout() {
     if (callId) handledCallIdsRef.current.add(callId);
     // Dismiss any native card/notification still ringing
     incomingCallNative.stopIncomingCall();
+    if (rejectedCall.isSimulated) {
+      setIncomingCalls(prev => prev.filter(c => (c.callId || c.sessionId || c.id || c._id) !== callId));
+      return;
+    }
     // Fire REST reject call for instant server update
     if (callId) {
       callAPI.rejectCall(callId, 'busy').catch(err => {
@@ -363,7 +403,7 @@ function RootLayout() {
 
   const syncActiveIncomingCall = useCallback(async () => {
     try {
-      const token = await AsyncStorage.getItem('token');
+      const token = (await AsyncStorage.getItem('token')) || (await AsyncStorage.getItem('userToken'));
       if (!token) return;
       const res = await callAPI.getActiveIncomingCall();
       if (res?.data?.hasIncomingCall && res.data.callData) {
@@ -399,6 +439,10 @@ function RootLayout() {
     pathname.includes('video-call') ||
     pathname.includes('connecting')
   ));
+  const isInCallScreenRef = useRef(isInCallScreen);
+  useEffect(() => {
+    isInCallScreenRef.current = isInCallScreen;
+  }, [isInCallScreen]);
 
   // Global socket listeners — show the incoming-call popup on every screen
   useEffect(() => {
@@ -409,7 +453,7 @@ function RootLayout() {
         console.log('[RootLayout] Ignoring incoming_call for already handled call:', cid);
         return;
       }
-      if (isInCallScreen) {
+      if (isInCallScreenRef.current) {
         // If the call matches our handled set, do not auto-reject
         if (handledCallIdsRef.current.has(String(cid)) || (rid && handledCallIdsRef.current.has(String(rid)))) {
           console.log('[RootLayout] Ignoring incoming_call because cid matches active call:', cid);
@@ -459,13 +503,33 @@ function RootLayout() {
         {
           text: 'OK',
           onPress: async () => {
-            await AsyncStorage.removeItem('token');
-            await AsyncStorage.removeItem('userToken');
-            await AsyncStorage.removeItem('user');
+            await clearLocalAuthSession();
             router.replace('/banned');
           },
         },
       ]);
+    };
+
+    const handleAccountDeleted = async (data) => {
+      console.log('[RootLayout] Account deleted event received:', data);
+      handledCallIdsRef.current.clear();
+      setIncomingCalls([]);
+      setRechargeGate(null);
+      incomingCallNative.stopIncomingCall();
+      await clearLocalAuthSession();
+      router.replace('/(auth)/login');
+    };
+
+    const handleAuthSessionChanged = async () => {
+      handledCallIdsRef.current.clear();
+      setIncomingCalls([]);
+      setRechargeGate(null);
+      const token = (await AsyncStorage.getItem('token')) || (await AsyncStorage.getItem('userToken'));
+      if (token && process.env.EXPO_PUBLIC_API_URL) {
+        incomingCallNative.saveCredentials(token, process.env.EXPO_PUBLIC_API_URL);
+      }
+      socketService.disconnect();
+      await socketService.connect();
     };
 
     const handleAcceptLocal = (callData) => {
@@ -478,6 +542,32 @@ function RootLayout() {
       handleRejectCallRef.current(callData);
     };
 
+    const handleSimulatedIncomingCall = (simData) => {
+      if (!simData) return;
+      if (AppState.currentState === 'background' || isInCallScreenRef.current) return;
+      if (incomingCallsRef.current.length > 0) return;
+      const cid = String(simData.callId || `sim_${Date.now()}`);
+      if (handledCallIdsRef.current.has(cid)) return;
+      setIncomingCalls([{
+        callId: cid,
+        roomId: `sim_room_${Date.now()}`,
+        callerId: simData.callerId || 'sample_sim',
+        callerName: simData.callerName || 'Pooja Sharma',
+        avatarIndex: String(simData.avatarIndex ?? '2'),
+        gender: simData.gender || 'Female',
+        callType: simData.callType || 'audio',
+        isSimulated: true,
+        popupTitle: simData.popupTitle || 'Oops! Low Balance',
+        popupMessage: simData.popupMessage || "You don't have enough coins for this call. Recharge ₹49 and get benefits worth ₹59.",
+        ctaText: simData.ctaText || 'Recharge ₹49 Now',
+        offerCoins: Number(simData.offerCoins) || 75,
+        rechargeAmount: Number(simData.rechargeAmount) || 49,
+        benefitAmount: Number(simData.benefitAmount) || 59,
+        packageId: simData.packageId || '14',
+        googleProductId: simData.googleProductId || 'mingo_coins_75',
+      }]);
+    };
+
     const handleRegisterActiveCall = (data) => {
       const cid = String(data?.callId || data?.sessionId || '');
       const rId = String(data?.roomId || '');
@@ -486,12 +576,34 @@ function RootLayout() {
     };
 
     const setup = async () => {
-      const token = await AsyncStorage.getItem('token');
+      const token = (await AsyncStorage.getItem('token')) || (await AsyncStorage.getItem('userToken'));
       if (token && process.env.EXPO_PUBLIC_API_URL) {
         incomingCallNative.saveCredentials(token, process.env.EXPO_PUBLIC_API_URL);
       }
 
+      await ensureAndroidNotificationChannels();
       await socketService.connect();
+
+      const handlePayoutNotification = (payload) => {
+        if (!payload?.title || !payload?.body) return;
+        const dedupKey = buildPayoutNotificationKey(payload);
+        presentLocalSystemNotification({
+          title: payload.title,
+          body: payload.body,
+          channelId: 'payouts',
+          dedupKey,
+          data: {
+            type: 'payout',
+            payoutId: payload.payoutId,
+            status: payload.status,
+            amount: payload.amount,
+            transactionId: payload.transactionId || '',
+            listenerMessage: payload.listenerMessage || '',
+            url: payload.url || '/payout-history',
+          },
+        }).catch(() => {});
+        DeviceEventEmitter.emit('payoutNotificationReceived', payload);
+      };
 
       socketService.on('register_active_call_id', handleRegisterActiveCall);
       socketService.on('incoming_call', handleIncomingCall);
@@ -501,8 +613,12 @@ function RootLayout() {
       socketService.on('call_auto_ended', dismissCallGlobal);
       socketService.on('call_validation_failed', dismissCallGlobal);
       socketService.on('account_banned', handleAccountBanned);
+      socketService.on('account_deleted', handleAccountDeleted);
+      socketService.on('auth_session_changed', handleAuthSessionChanged);
       socketService.on('accept_incoming_call', handleAcceptLocal);
       socketService.on('reject_incoming_call', handleRejectLocal);
+      socketService.on('simulated_incoming_call', handleSimulatedIncomingCall);
+      socketService.on('payout_notification', handlePayoutNotification);
 
       // Check server for any active ringing call
       await syncActiveIncomingCall();
@@ -554,16 +670,33 @@ function RootLayout() {
       socketService.off('call_auto_ended', dismissCallGlobal);
       socketService.off('call_validation_failed', dismissCallGlobal);
       socketService.off('account_banned', handleAccountBanned);
+      socketService.off('account_deleted', handleAccountDeleted);
+      socketService.off('auth_session_changed', handleAuthSessionChanged);
       socketService.off('accept_incoming_call', handleAcceptLocal);
       socketService.off('reject_incoming_call', handleRejectLocal);
+      socketService.off('simulated_incoming_call', handleSimulatedIncomingCall);
+      socketService.off('payout_notification');
     };
   }, [router]);
 
   useEffect(() => {
     const subscription = addNotificationReceivedListener((notification) => {
       try {
-        const data = notification?.request?.content?.data;
-        if (!data || !data.callId) return;
+        const content = notification?.request?.content;
+        const data = content?.data;
+        if (!data) return;
+        if (data.type === 'payout') {
+          markSystemNotificationSeen(
+            buildPayoutNotificationKey({
+              payoutId: data.payoutId,
+              status: data.status,
+              title: content?.title,
+            })
+          );
+          DeviceEventEmitter.emit('payoutNotificationReceived', data);
+          return;
+        }
+        if (!data.callId) return;
         if (data.type === 'incoming_call') {
           if (handledCallIdsRef.current.has(data.callId)) return;
           if (AppState.currentState !== 'active') {
@@ -613,8 +746,10 @@ function RootLayout() {
             router.push('/(listener)');
           }
         } else if (data?.type === 'payout') {
-          // Payout update notification — open the listener Payout screen
-          router.push('/(listener)/payout');
+          // Payout update notification — open the listener Payout / History screen
+          const rawUrl = String(data?.url || '/payout-history');
+          const normalizedUrl = rawUrl.replace(/^\/\(listener\)/, '');
+          router.push(normalizedUrl || '/payout-history');
         } else if (data?.conversationId) {
           // Chat message notification — navigate to the chat screen
           router.push({
@@ -680,26 +815,63 @@ function RootLayout() {
           onClose={() => setCallCancelledVisible(false)}
         />
 
-        {/* Recharge gate — user tried to answer a call without enough coins */}
+        {/* Recharge gate — user tried to answer a call without enough coins or answered simulated empty-wallet call */}
         <InsufficientBalancePopup
           visible={!!rechargeGate}
           balance={rechargeGate?.balance || 0}
-          title={rechargeGate ? `${rechargeGate.callerName} is waiting` : ''}
-          subtitle={
-            rechargeGate
-              ? `You need at least ${rechargeGate.minCoins} coins to answer this ${rechargeGate.callType === 'video' ? 'video' : 'audio'} call. Please recharge to continue.`
-              : ''
+          title={
+            rechargeGate?.isSimulatedPromo
+              ? (rechargeGate.title || 'Oops! Low Balance')
+              : (rechargeGate ? `${rechargeGate.callerName} is waiting` : '')
           }
-          buttonLabel="Recharge Now"
+          subtitle={
+            rechargeGate?.isSimulatedPromo
+              ? (rechargeGate.subtitle || "You don't have enough coins for this call. Recharge ₹49 and get benefits worth ₹59.")
+              : rechargeGate
+                ? `You need at least ${rechargeGate.minCoins} coins to answer this ${rechargeGate.callType === 'video' ? 'video' : 'audio'} call. Please recharge to continue.`
+                : ''
+          }
+          buttonLabel={rechargeGate?.isSimulatedPromo ? (rechargeGate.buttonLabel || 'Recharge ₹49 Now') : 'Recharge Now'}
+          offerCoins={rechargeGate?.isSimulatedPromo ? (rechargeGate.offerCoins ?? 75) : null}
+          offerOriginalPrice={rechargeGate?.isSimulatedPromo ? (rechargeGate.offerOriginalPrice ?? 59) : null}
+          offerPrice={rechargeGate?.isSimulatedPromo ? (rechargeGate.offerPrice ?? 49) : null}
           onBuyCoins={() => {
+            const isPromo = !!rechargeGate?.isSimulatedPromo;
+            const targetProductId = String(rechargeGate?.googleProductId || 'mingo_coins_75');
+            const targetCoins = Number(rechargeGate?.offerCoins || 75);
             setRechargeGate(null);
-            router.push('/balance');
+            if (isPromo) {
+              startDirectPurchase({
+                productId: targetProductId,
+                coins: targetCoins,
+              });
+            } else {
+              router.push('/balance');
+            }
           }}
           onClose={() => setRechargeGate(null)}
         />
 
         {/* Welcome / "I Agree" popup — shown on every login for users */}
         <WelcomePopup visible={showWelcomePopup} onAgree={handleWelcomeAgree} />
+
+        <PaymentStateOverlay
+          visible={paymentOverlay.visible}
+          state={paymentOverlay.state}
+          coins={paymentOverlay.coins}
+          newBalance={paymentOverlay.newBalance}
+          errorMessage={paymentOverlay.errorMessage}
+          onViewWallet={() => {
+            closeOverlay();
+            router.push('/balance');
+          }}
+          onBackToHome={() => {
+            closeOverlay();
+            router.replace('/(tabs)');
+          }}
+          onTryAgain={retryPurchase}
+          onClose={closeOverlay}
+        />
       </View>
     </ThemeProvider>
   );

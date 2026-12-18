@@ -6,6 +6,7 @@ import {
   IoCloseCircle, IoGift, IoCall, IoCheckmarkCircle, IoAlertCircle, IoWallet, IoChatbubble
 } from 'react-icons/io5'
 import { adminAPI } from '../utils/api'
+import { sortByLatest } from '../utils/sortByLatest'
 import ToastNotification from '../components/shared/ToastNotification'
 import { Skeleton } from '../components/admin/Skeleton'
 import { DateRangeFilterBar } from '../components/admin/DateRangeFilter'
@@ -34,6 +35,7 @@ const TYPE_BADGES = {
   gift_receive: { label: 'Gift Received', bg: 'rgba(139, 92, 246, 0.15)', color: '#A78BFA', icon: IoGift },
   signup_bonus: { label: 'Bonus', bg: 'rgba(59, 130, 246, 0.15)', color: '#60A5FA', icon: IoWallet },
   refund: { label: 'Refund', bg: 'rgba(239, 68, 68, 0.15)', color: '#F87171', icon: IoAlertCircle },
+  admin_adjustment: { label: 'Admin Adjustment', bg: 'rgba(139, 92, 246, 0.16)', color: '#C084FC', icon: IoWallet },
 }
 
 const STATUS_BADGES = {
@@ -119,7 +121,7 @@ export default function Transactions() {
       const res = await adminAPI.getTransactions(params)
       const data = res.data || res
       const list = data.transactions || data || []
-      setTransactions(Array.isArray(list) ? list : [])
+      setTransactions(sortByLatest(Array.isArray(list) ? list : [], ['createdAt', 'updatedAt']))
       const total = data.total || list.length
       setTotalPages(Math.ceil(total / 25) || 1)
       setTotalCount(total)
@@ -166,7 +168,8 @@ export default function Transactions() {
   const renderDetailModal = () => {
     if (!selectedTx) return null
     const tx = selectedTx
-    const isCredit = tx.type === 'purchase' || tx.type === 'signup_bonus' || tx.type === 'refund' || tx.type === 'call_credit'
+    const isAdminCredit = tx.type === 'admin_adjustment' && ((tx.coins || 0) > 0 || (tx.amount || 0) > 0)
+    const isCredit = tx.type === 'purchase' || tx.type === 'signup_bonus' || tx.type === 'refund' || tx.type === 'call_credit' || isAdminCredit
 
     return (
       <div
@@ -246,14 +249,18 @@ export default function Transactions() {
                 backgroundColor: 'var(--bg-tertiary)', borderRadius: 12, border: '1px solid var(--border)',
                 padding: 14,
               }}>
-                <div style={{ color: 'var(--text-muted)', fontSize: 11, fontWeight: 600, marginBottom: 4 }}>Coin Delta</div>
+                <div style={{ color: 'var(--text-muted)', fontSize: 11, fontWeight: 600, marginBottom: 4 }}>
+                  {tx.type === 'admin_adjustment' && tx.metadata?.balanceType === 'earnings' ? 'Earnings Delta' : 'Coin Delta'}
+                </div>
                 <div style={{
                   fontSize: 22, fontWeight: 900,
                   color: isCredit ? '#10B981' : '#F59E0B',
                 }}>
-                  {isCredit ? `+${tx.coins}` : `-${Math.abs(tx.coins)}`} Coins
+                  {tx.type === 'admin_adjustment' && tx.metadata?.balanceType === 'earnings'
+                    ? `${isCredit ? '+' : '-'}₹${Math.abs(tx.amount || 0)}`
+                    : `${isCredit ? '+' : '-'}${Math.abs(tx.coins || 0)} Coins`}
                 </div>
-                {tx.amount > 0 && (
+                {tx.amount > 0 && tx.type !== 'admin_adjustment' && (
                   <div style={{ color: '#10B981', fontSize: 14, fontWeight: 700, marginTop: 4 }}>
                     Amount Paid: ₹{tx.amount || 0}
                   </div>
@@ -553,7 +560,8 @@ export default function Transactions() {
           </div>
         ) : (
           transactions.map(tx => {
-            const isCredit = tx.type === 'purchase' || tx.type === 'signup_bonus' || tx.type === 'refund' || tx.type === 'call_credit'
+            const isAdminCredit = tx.type === 'admin_adjustment' && ((tx.coins || 0) > 0 || (tx.amount || 0) > 0)
+            const isCredit = tx.type === 'purchase' || tx.type === 'signup_bonus' || tx.type === 'refund' || tx.type === 'call_credit' || isAdminCredit
             return (
               <div
                 key={tx.id}
@@ -594,7 +602,9 @@ export default function Transactions() {
                       fontSize: 16, fontWeight: 900,
                       color: isCredit ? '#10B981' : '#F59E0B'
                     }}>
-                      {isCredit ? `+${tx.coins}` : `-${Math.abs(tx.coins)}`} Coins
+                      {tx.type === 'admin_adjustment' && tx.metadata?.balanceType === 'earnings'
+                        ? `${isCredit ? '+' : '-'}₹${Math.abs(tx.amount || 0)}`
+                        : `${isCredit ? '+' : '-'}${Math.abs(tx.coins || 0)} Coins`}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
                       {formatDate(tx.createdAt)}

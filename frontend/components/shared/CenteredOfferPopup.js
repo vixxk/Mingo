@@ -1,9 +1,10 @@
-import { View, Text, StyleSheet, TouchableOpacity, Animated, Image, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Animated, ActivityIndicator } from 'react-native';
 import { useRef, useEffect } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ms, s, vs, wp, hp, SCREEN_WIDTH, SCREEN_HEIGHT } from '../../utils/responsive';
 import AnimatedSparkles from './AnimatedSparkles';
+import LimitedOfferVisual, { buildOfferViewModel } from './LimitedOfferVisual';
 
 export default function CenteredOfferPopup({ visible, onClose, onAddCoins, offerData, loading = false }) {
   const scaleAnim = useRef(new Animated.Value(0.8)).current;
@@ -25,18 +26,8 @@ export default function CenteredOfferPopup({ visible, onClose, onAddCoins, offer
 
   if (!visible) return null;
 
-  const defaultOffer = {
-    title: 'Starter Offer',
-    coins: 80,
-    originalPrice: 62,
-    newPrice: 62,
-  };
-  const offer = offerData || defaultOffer;
+  const { offer, subtitleText, titleText, ctaText } = buildOfferViewModel(offerData);
   const showLoader = loading && !offerData;
-
-  const titleText = offer.title 
-    ? (offer.title.toLowerCase().includes('off') || offer.title.toLowerCase().includes('offer') ? offer.title : `Flat ${offer.title}`)
-    : 'Special Offer';
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -65,18 +56,13 @@ export default function CenteredOfferPopup({ visible, onClose, onAddCoins, offer
             </View>
           ) : (
             <>
-              <Text style={styles.offerSubtitle}>Limited Time Offer</Text>
+              <Text style={styles.offerSubtitle}>{subtitleText}</Text>
               <Text style={styles.offerTitle}>{titleText}</Text>
 
               <View style={styles.coinsImageWrap}>
-                <Image
-                  source={
-                    offer.iconUrl 
-                      ? { uri: offer.iconUrl }
-                      : require('../../images/coins image for popup.png')
-                  }
-                  style={styles.coinsImage}
-                  resizeMode="contain"
+                <LimitedOfferVisual
+                  iconType={offer.iconType}
+                  customImageUrl={offer.customImageUrl}
                 />
               </View>
 
@@ -98,7 +84,7 @@ export default function CenteredOfferPopup({ visible, onClose, onAddCoins, offer
                     end={{ x: 1, y: 0.5 }}
                     style={styles.addBtn}
                   >
-                    <Text style={styles.addBtnText}>Add {offer.coins} Coins</Text>
+                    <Text style={styles.addBtnText}>{ctaText}</Text>
                   </LinearGradient>
                 </View>
               </TouchableOpacity>

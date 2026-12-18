@@ -1,5 +1,7 @@
 const { redis, REDIS_KEYS } = require('../config/redis');
 const Listener = require('../models/listenerModel');
+const SampleListener = require('../models/SampleListener');
+const SystemSettings = require('../models/SystemSettings');
 const AppError = require('../utils/appError');
 
 class ListenerService {
@@ -70,6 +72,55 @@ class ListenerService {
       });
     }
 
+    // Append enabled sample/fake listener profiles (always shown online)
+    try {
+      const settings = await SystemSettings.getSettings();
+      await SampleListener.ensureSeeded(settings);
+      if (settings.sampleListenersEnabled !== false) {
+        const samples = await SampleListener.find({ isEnabled: true }).lean();
+        for (const s of samples) {
+          const sampleIdStr = s._id.toString();
+          if (blockedUserIds.includes(sampleIdStr)) continue;
+          const sampleLanguages = Array.isArray(s.languages) && s.languages.length > 0 ? s.languages : ['Hindi'];
+          const speaksUserLanguage = sampleLanguages.some(
+            (lang) => lang && lang.toLowerCase() === userLanguage.toLowerCase()
+          );
+          const rating = s.rating || 4.8;
+          const totalSessions = s.totalSessions || 45;
+          const score = rating * 0.6 + Math.log(totalSessions + 1) * 0.2 + 0.2;
+
+          results.push({
+            id: s._id,
+            name: s.name,
+            username: s.name.toLowerCase().replace(/[^a-z0-9]+/g, ''),
+            gender: s.gender || 'Female',
+            avatarIndex: s.avatarIndex || 0,
+            rating,
+            totalSessions,
+            isOnline: true,
+            isBusy: false,
+            busySince: null,
+            isVerified: s.isVerified !== false,
+            bestChoice: !!s.bestChoice,
+            audioEnabled: s.audioEnabled !== false,
+            videoEnabled: s.videoEnabled !== false,
+            chatEnabled: s.chatEnabled !== false,
+            gradientColors: s.gradientColors || ['#3B82F6', '#8B5CF6'],
+            hookline: s.hookline || '',
+            profileImage: null,
+            languages: sampleLanguages,
+            category: s.category || 'Hindi',
+            isSample: true,
+            ringDurationSeconds: s.ringDurationSeconds || 20,
+            speaksUserLanguage,
+            score,
+          });
+        }
+      }
+    } catch (sampleErr) {
+      console.warn('[ListenerService] Sample listeners load warning:', sampleErr.message);
+    }
+
     // Sort by language match first, then by recommended score descending
     results.sort((a, b) => {
       if (a.speaksUserLanguage && !b.speaksUserLanguage) return -1;
@@ -82,7 +133,47 @@ class ListenerService {
 
     static async getProfile(listenerId) {
     const listener = await Listener.findByUserId(listenerId);
-    if (!listener || !listener.userId || listener.userId.isDeleted) {
+    if (listener && (!listener.userId || listener.userId.isDeleted)) {
+      throw new AppError('Listener not found', 404);
+    }
+    if (!listener) {
+      const settings = await SystemSettings.getSettings().catch(() => null);
+      if (settings && settings.sampleListenersEnabled !== false) {
+        await SampleListener.ensureSeeded(settings).catch(() => {});
+        const sample = await SampleListener.findOne({ _id: listenerId, isEnabled: true }).lean().catch(() => null);
+        if (sample) {
+          return {
+            id: sample._id,
+            name: sample.name,
+            displayName: sample.name,
+            username: sample.name.toLowerCase().replace(/[^a-z0-9]+/g, ''),
+            gender: sample.gender || 'Female',
+            avatarIndex: sample.avatarIndex || 0,
+            rating: sample.rating || 4.8,
+            totalSessions: sample.totalSessions || 45,
+            isOnline: true,
+            verified: sample.isVerified !== false,
+            bestChoice: !!sample.bestChoice,
+            introAudioUrl: null,
+            gradientColors: sample.gradientColors || ['#3B82F6', '#8B5CF6'],
+            earnings: 0,
+            audioCalls: sample.totalSessions || 45,
+            videoCalls: 0,
+            audioEnabled: sample.audioEnabled !== false,
+            videoEnabled: sample.videoEnabled !== false,
+            chatEnabled: sample.chatEnabled !== false,
+            isSample: true,
+            ringDurationSeconds: sample.ringDurationSeconds || 20,
+            publicProfile: {
+              hookline: sample.hookline || '',
+              aboutMe: sample.bio || '',
+              expertiseTags: sample.expertiseTags || [],
+              languages: sample.languages || ['Hindi'],
+            },
+            createdAt: sample.createdAt,
+          };
+        }
+      }
       throw new AppError('Listener not found', 404);
     }
 

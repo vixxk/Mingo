@@ -25,7 +25,7 @@ class AdController {
   // Admin endpoints
   static async getAllAds(req, res, next) {
     try {
-      const ads = await Ad.find().sort({ order: 1, createdAt: -1 });
+      const ads = await Ad.find().sort({ createdAt: -1 });
       return ApiResponse.success(res, ads, 'All ads retrieved');
     } catch (err) {
       next(err);

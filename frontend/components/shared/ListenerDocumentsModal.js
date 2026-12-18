@@ -23,15 +23,11 @@ import { listenerAPI } from '../../utils/api';
 import ToastNotification from './ToastNotification';
 
 const DOC_META = {
-  aadhar: { label: 'Aadhar Card', color: '#60A5FA', bg: 'rgba(59, 130, 246, 0.14)', border: 'rgba(59, 130, 246, 0.3)', order: 0 },
-  pan: { label: 'PAN Card', color: '#C084FC', bg: 'rgba(168, 85, 247, 0.14)', border: 'rgba(168, 85, 247, 0.3)', order: 1 },
-  voter: { label: 'Voter Card', color: '#34D399', bg: 'rgba(52, 211, 153, 0.14)', border: 'rgba(52, 211, 153, 0.3)', order: 2 },
+  pan: { label: 'PAN Card', color: '#C084FC', bg: 'rgba(168, 85, 247, 0.14)', border: 'rgba(168, 85, 247, 0.3)', order: 0 },
 };
 
 const DOC_CHECKLIST = [
-  { key: 'aadhar', label: 'Aadhar Card' },
   { key: 'pan', label: 'PAN Card' },
-  { key: 'voter', label: 'Voter Card' },
 ];
 
 const isImageDoc = (doc) => {

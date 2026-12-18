@@ -9,6 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 
 import SafetyPopup from '../../components/call/SafetyPopup';
+import SafetyNoticeBanner from '../../components/shared/SafetyNoticeBanner';
 import InCallRechargePopup from '../../components/call/InCallRechargePopup';
 import EndCallPopup from '../../components/call/EndCallPopup';
 import CallControls from '../../components/call/CallControls';
@@ -349,6 +350,7 @@ function AudioCallScreenComponent() {
   const [userID, setUserID] = useState(paramUserId || '');
   const [userName, setUserName] = useState('');
   const [showSafety, setShowSafety] = useState(false);
+  const [showSafetyBanner, setShowSafetyBanner] = useState(true);
   const [showEndCallPopup, setShowEndCallPopup] = useState(false);
   const [showCallCancelled, setShowCallCancelled] = useState(false);
   const [showRecharge, setShowRecharge] = useState(false);
@@ -1182,8 +1184,15 @@ function AudioCallScreenComponent() {
         />
       )}
 
+      <SafetyNoticeBanner
+        visible={showSafetyBanner}
+        onDismiss={() => setShowSafetyBanner(false)}
+        variant="call"
+        topOffset={insets.top + hp(0.6)}
+      />
+
       {/* Call duration timer + Network Quality Indicator — always visible */}
-      <View style={[styles.topBar, { paddingTop: insets.top + hp(12) }]} pointerEvents="box-none">
+      <View style={[styles.topBar, { paddingTop: showSafetyBanner ? insets.top + hp(15.5) : insets.top + hp(12) }]} pointerEvents="box-none">
         {/* Call duration timer + Network Strength Indicator — only appears once the call connects */}
         {remoteJoined && (
           <View style={styles.topBarTimerWrap} pointerEvents="box-none">
@@ -1227,7 +1236,7 @@ function AudioCallScreenComponent() {
         pointerEvents="box-none"
       >
         {!isListener && (
-          <View style={styles.floatingTopRight}>
+          <View style={[styles.floatingTopRight, showSafetyBanner && { top: insets.top + hp(15.5) }]}>
             {currentCoins !== null && (
               <View style={styles.coinsBadge}>
                 <Image source={require('../../images/coin_icon.png')} style={{ width: 14, height: 14, marginRight: 4 }} resizeMode="contain" />

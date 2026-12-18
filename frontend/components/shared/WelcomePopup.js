@@ -5,14 +5,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ms, s, vs, SCREEN_HEIGHT } from '../../utils/responsive';
 import { BRAND } from '../../utils/brand';
 
-const GuidelineItem = ({ icon, title, description }) => (
-  <View style={styles.guidelineItem}>
-    <View style={styles.guidelineIcon}>
-      <Ionicons name={icon} size={20} color="#EC4899" />
+const GuidelineItem = ({ icon, title, description, iconColor = '#EC4899', iconBg = 'rgba(236,72,153,0.12)', danger = false }) => (
+  <View style={[styles.guidelineItem, danger && styles.guidelineItemDanger]}>
+    <View style={[styles.guidelineIcon, { backgroundColor: iconBg }]}>
+      <Ionicons name={icon} size={20} color={iconColor} />
     </View>
     <View style={styles.guidelineTextWrap}>
-      <Text style={styles.guidelineTitle}>{title}</Text>
-      <Text style={styles.guidelineDesc}>{description}</Text>
+      <Text style={[styles.guidelineTitle, danger && styles.guidelineTitleDanger]}>{title}</Text>
+      <Text style={[styles.guidelineDesc, danger && styles.guidelineDescDanger]}>{description}</Text>
     </View>
   </View>
 );
@@ -175,6 +175,14 @@ export default function WelcomePopup({ visible, onAgree, onClose }) {
                     title="Help keep our space safe"
                     description="Report anything that violates these guidelines"
                   />
+                  <GuidelineItem
+                    icon="ban-outline"
+                    title="Zero tolerance policy"
+                    description="Sexual discussions are strictly prohibited — violators will be banned."
+                    iconColor="#FB7185"
+                    iconBg="rgba(244, 63, 94, 0.18)"
+                    danger
+                  />
                 </View>
 
                 <Text style={styles.termsTextStep2}>
@@ -315,6 +323,15 @@ const styles = StyleSheet.create({
     marginBottom: vs(10),
     gap: s(12),
   },
+  guidelineItemDanger: {
+    backgroundColor: 'rgba(244, 63, 94, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 113, 133, 0.28)',
+    borderRadius: 14,
+    paddingHorizontal: s(10),
+    paddingVertical: vs(9),
+    marginTop: vs(2),
+  },
   guidelineIcon: {
     width: s(34),
     height: s(34),
@@ -334,11 +351,18 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_700Bold',
     marginBottom: 2,
   },
+  guidelineTitleDanger: {
+    color: '#FFE4E6',
+  },
   guidelineDesc: {
     fontSize: ms(12, 0.3),
     color: '#9CA3AF',
     fontFamily: 'Inter_400Regular',
     lineHeight: ms(16),
+  },
+  guidelineDescDanger: {
+    color: '#FDA4AF',
+    fontFamily: 'Inter_500Medium',
   },
   termsText: {
     fontSize: ms(11, 0.3),

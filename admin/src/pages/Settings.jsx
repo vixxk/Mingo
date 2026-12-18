@@ -8,10 +8,11 @@ import {
   IoWalletOutline, IoCashOutline, IoBanOutline, IoFlagOutline,
   IoStarOutline, IoChevronForward, IoLogOut, IoPersonCircleOutline,
   IoChevronBack, IoMusicalNotes, IoPlay, IoPause, IoCloudUploadOutline,
-  IoCheckmarkCircle, IoAlertCircle, IoTrashOutline,
+  IoCheckmarkCircle, IoAlertCircle, IoTrashOutline, IoSparkles,
 } from 'react-icons/io5'
 
 const platformLinks = [
+  { label: 'Promos & Samples', icon: IoSparkles, path: '/promotions' },
   { label: 'Push Campaigns', icon: IoMegaphoneOutline, path: '/notifications' },
   { label: 'Analytics', icon: IoStatsChartOutline, path: '/analytics' },
   { label: 'Wallet', icon: IoWalletOutline, path: '/wallet' },

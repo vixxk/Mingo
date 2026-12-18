@@ -24,13 +24,14 @@ class SocketService {
     this.pendingIncomingCall = null;
     this.pendingAcceptCall = null;
     this.pendingRejectCall = null;
+    this.pendingSimulatedCall = null;
   }
 
   async connect() {
     if (this.socket?.connected) return;
 
     try {
-      const token = await AsyncStorage.getItem('token');
+      const token = (await AsyncStorage.getItem('token')) || (await AsyncStorage.getItem('userToken'));
       if (!token) return;
 
       const socket = io(SOCKET_URL, {
@@ -74,6 +75,7 @@ class SocketService {
   }
 
   disconnect() {
+    this.pendingSimulatedCall = null;
     if (this.socket) {
       this.socket.disconnect();
       this.socket = null;
@@ -103,6 +105,16 @@ class SocketService {
 
     if (this.socket) {
       this.socket.on(event, callback);
+    }
+
+    if (event === 'simulated_incoming_call' && this.pendingSimulatedCall) {
+      const pending = this.pendingSimulatedCall;
+      this.pendingSimulatedCall = null;
+      try {
+        callback(pending);
+      } catch (err) {
+        console.error('Error delivering pendingSimulatedCall:', err);
+      }
     }
   }
 
@@ -155,6 +167,9 @@ class SocketService {
       } else if (event === 'reject_incoming_call') {
         console.log('[SocketService] No active listener. Storing pendingRejectCall:', args[0]);
         this.pendingRejectCall = args[0];
+      } else if (event === 'simulated_incoming_call') {
+        console.log('[SocketService] No active listener. Storing pendingSimulatedCall:', args[0]);
+        this.pendingSimulatedCall = args[0];
       }
     }
   }

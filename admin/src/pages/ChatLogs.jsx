@@ -5,6 +5,7 @@ import {
   IoSearch,
 } from 'react-icons/io5'
 import { adminAPI } from '../utils/api'
+import { sortByLatest } from '../utils/sortByLatest'
 import { Skeleton } from '../components/admin/Skeleton'
 import { formatSessionTime, sameMinute } from '../components/admin/ChatMessage'
 import { DateRangeFilterBar } from '../components/admin/DateRangeFilter'
@@ -258,16 +259,13 @@ export default function ChatLogs() {
 
       const res = await adminAPI.getChatLogs(params)
       const data = res.data || res
-      const list = (data.conversations || data.results || data || [])
-        .slice()
-        .sort((a, b) => {
-          const ta = new Date(a.updatedAt || a.createdAt || 0).getTime()
-          const tb = new Date(b.updatedAt || b.createdAt || 0).getTime()
-          return tb - ta
-        })
+      const list = sortByLatest(
+        data.conversations || data.results || data || [],
+        ['updatedAt', 'createdAt']
+      )
 
       if (isLoadMore) {
-        setConversations(prev => [...prev, ...list])
+        setConversations(prev => sortByLatest([...prev, ...list], ['updatedAt', 'createdAt']))
       } else {
         setConversations(list)
       }

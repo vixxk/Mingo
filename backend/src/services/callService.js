@@ -109,6 +109,38 @@ class CallService {
     const listenerIdStr = matchedListenerId.toString();
 
     const listenerProfile = await Listener.findOne({ userId: listenerIdStr });
+    if (!listenerProfile) {
+      const SampleListener = require('../models/SampleListener');
+      const SystemSettings = require('../models/SystemSettings');
+      const systemSettings = await SystemSettings.getSettings().catch(() => null);
+      if (!systemSettings || systemSettings.sampleListenersEnabled !== false) {
+        const sample = await SampleListener.findOne({ _id: listenerIdStr, isEnabled: true }).lean().catch(() => null);
+        if (sample) {
+          const sampleAllowed =
+            (callType === 'audio' && sample.audioEnabled !== false) ||
+            (callType === 'video' && sample.videoEnabled === true);
+          if (!sampleAllowed) {
+            throw new AppError(`Listener does not support ${callType} calls`, 400);
+          }
+          const sessionId = `sample_${sample._id.toString()}_${Date.now()}`;
+          const roomId = `sample_room_${sample._id.toString()}_${Date.now()}`;
+          return {
+            sessionId,
+            roomId,
+            callType,
+            listenerId: sample._id.toString(),
+            listenerName: sample.name,
+            listenerUsername: sample.name.toLowerCase().replace(/[^a-z0-9]+/g, ''),
+            listenerAvatarIndex: sample.avatarIndex || 0,
+            listenerGender: sample.gender || 'Female',
+            listenerRating: sample.rating || 4.8,
+            isSample: true,
+            ringDurationSeconds: sample.ringDurationSeconds || 20,
+            startTime: new Date(),
+          };
+        }
+      }
+    }
     if (!listenerProfile || listenerProfile.status !== 'approved' || !listenerProfile.isOnline) {
       throw new AppError('Listener is offline', 400);
     }
@@ -301,6 +333,15 @@ class CallService {
   }
 
   static async rejectCall(sessionId, userId, reason = 'rejected') {
+    if (sessionId && String(sessionId).startsWith('sample_')) {
+      return {
+        sessionId: String(sessionId),
+        status: 'cancelled',
+        reason,
+        isSample: true,
+      };
+    }
+
     let session = null;
     if (sessionId && mongoose.Types.ObjectId.isValid(sessionId)) {
       session = await Session.findById(sessionId);
@@ -385,6 +426,16 @@ class CallService {
   }
 
   static async endCall(sessionId, userId) {
+    if (sessionId && String(sessionId).startsWith('sample_')) {
+      return {
+        sessionId: String(sessionId),
+        status: 'cancelled',
+        duration: 0,
+        coinsDeducted: 0,
+        isSample: true,
+      };
+    }
+
     let session = null;
     if (sessionId && mongoose.Types.ObjectId.isValid(sessionId)) {
       session = await Session.findById(sessionId);

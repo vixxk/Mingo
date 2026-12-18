@@ -83,7 +83,8 @@ const callStartValidation = [
 const callEndValidation = [
   body('sessionId')
     .notEmpty().withMessage('Session ID is required')
-    .custom(isObjectId).withMessage('Invalid session ID'),
+    .custom((val) => typeof val === 'string' && (val.startsWith('sample_') || isObjectId(val)))
+    .withMessage('Invalid session ID'),
   validate,
 ];
 

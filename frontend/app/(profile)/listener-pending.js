@@ -18,7 +18,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ms, s, vs, hp, wp, SCREEN_WIDTH } from '../../utils/responsive';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { authAPI } from '../../utils/api';
+import { authAPI, clearLocalAuthSession } from '../../utils/api';
 import LogoutPopup from '../../components/shared/LogoutPopup';
 import ToastNotification from '../../components/shared/ToastNotification';
 
@@ -318,7 +318,7 @@ export default function ListenerPendingScreen() {
   const confirmLogout = async () => {
     setLoggingOut(true);
     try {
-      await AsyncStorage.multiRemove(['userToken', 'token', 'user', 'listenerStatus', 'isAdmin', 'userGender', 'userAvatarIndex', 'userName']);
+      await clearLocalAuthSession();
       try { await authAPI.logout(); } catch (apiErr) {}
       setShowLogoutPopup(false);
       setTimeout(() => router.replace('/welcome'), 300);

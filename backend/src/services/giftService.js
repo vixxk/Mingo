@@ -86,7 +86,10 @@ class GiftService {
   }
 
   static async seedGifts() {
-    await Gift.deleteMany({}); // Overwrite existing gifts to apply new prices
+    const existingCount = await Gift.countDocuments();
+    if (existingCount > 0) {
+      return;
+    }
 
     const initialGifts = [
       { name: 'Heart', icon: '❤️', price: 10, originalPrice: 15, animation: 'zoom' },
@@ -98,7 +101,7 @@ class GiftService {
     ];
 
     await Gift.insertMany(initialGifts);
-    console.log('Gifts re-seeded successfully with varied prices');
+    console.log('Initial gifts seeded successfully');
   }
 }
 

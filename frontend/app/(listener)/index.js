@@ -856,7 +856,7 @@ export default function ListenerHomeScreen() {
           <TouchableOpacity
             style={styles.payoutCta}
             activeOpacity={0.7}
-            onPress={() => router.push('/(listener)/payout')}
+            onPress={() => router.push('/payout')}
           >
             <View style={styles.payoutCtaLeft}>
               <View style={styles.payoutCtaIcon}>

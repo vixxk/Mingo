@@ -24,8 +24,61 @@ export const setNetworkErrorScreenOpen = (value) => {
   isNetworkErrorScreenOpen = value;
 };
 
+export const clearLocalAuthSession = async ({ preserveOnboardingPrefs = false } = {}) => {
+  try {
+    const { socketService } = require('./socket');
+    socketService.disconnect();
+  } catch (e) {}
+
+  try {
+    const staticKeys = [
+      'token',
+      'userToken',
+      'user',
+      'userRole',
+      'listenerStatus',
+      'isAdmin',
+      'useAppAsUser',
+      'hasSeenCoinsPopup',
+      'showLoginOffers',
+      'pendingWelcomePopup',
+      'welcomeCoinsOfferPending',
+      'pendingEmptyWalletSimOnLogin',
+      'pendingPostCallPromo',
+      'postCallCompletedCount',
+      'lastMarketingPopupAt',
+      'hasDismissedRejection',
+      'appOpenCount',
+      'overlay_perm_dismissed',
+      'pending_login_otp_step',
+    ];
+    if (!preserveOnboardingPrefs) {
+      staticKeys.push(
+        'userGender',
+        'userLanguage',
+        'userAvatarIndex',
+        'userName',
+        'pending_signup_otp_step'
+      );
+    }
+
+    const allKeys = await AsyncStorage.getAllKeys().catch(() => []);
+    const dynamicKeys = (allKeys || []).filter((k) =>
+      k.startsWith('hasTriggeredFirstLoginSim_') ||
+      k.startsWith('lastEmptyWalletSimAt_') ||
+      k.startsWith('hasDismissedRejection_') ||
+      k.startsWith('hasSeenCoinsPopup_')
+    );
+
+    const keysToRemove = Array.from(new Set([...staticKeys, ...dynamicKeys]));
+    await AsyncStorage.multiRemove(keysToRemove);
+  } catch (e) {
+    console.log('[AuthSession] Cleanup error:', e?.message);
+  }
+};
+
 const apiRequest = async (endpoint, options = {}) => {
-  const token = await AsyncStorage.getItem('token');
+  const token = (await AsyncStorage.getItem('token')) || (await AsyncStorage.getItem('userToken'));
   
   const headers = {
     'Content-Type': 'application/json',
@@ -77,7 +130,7 @@ const apiRequest = async (endpoint, options = {}) => {
     if (!response.ok) {
       if (response.status === 401 && !endpoint.includes('/auth/login') && !endpoint.includes('/auth/register')) {
         console.warn('[apiRequest] Received 401 Unauthorized for endpoint:', endpoint, '— session expired.');
-        AsyncStorage.multiRemove(['token', 'user', 'userRole']).catch(() => {});
+        clearLocalAuthSession().catch(() => {});
         setTimeout(() => {
           try {
             router.replace('/(auth)/login');
@@ -219,13 +272,7 @@ export const authAPI = {
         console.log('[AuthAPI] Failed to log out of OneSignal:', e);
       }
 
-      await AsyncStorage.removeItem('token');
-      await AsyncStorage.removeItem('userToken');
-      await AsyncStorage.removeItem('user');
-      await AsyncStorage.removeItem('listenerStatus');
-      await AsyncStorage.removeItem('userGender');
-      await AsyncStorage.removeItem('userAvatarIndex');
-      await AsyncStorage.removeItem('userName');
+      await clearLocalAuthSession();
     },
 
     isLoggedIn: async () => {
@@ -378,6 +425,10 @@ export const walletAPI = {
     return apiRequest('/wallet/packages');
   },
 
+  getPromoConfig: async () => {
+    return apiRequest('/wallet/promo-config');
+  },
+
   verifyGooglePlayPurchase: async ({ productId, packageId, purchaseToken }) => {
     return apiRequest('/wallet/google-play/verify', {
       method: 'POST',
@@ -501,15 +552,17 @@ export const payoutAPI = {
     });
   },
 
-  submitRequest: async (amount) => {
+  submitRequest: async (payload) => {
+    const body = typeof payload === 'object' && payload !== null ? payload : { amount: payload };
     return apiRequest('/listener/payout/request', {
       method: 'POST',
-      body: JSON.stringify({ amount }),
+      body: JSON.stringify(body),
     });
   },
 
-  getRequests: async (page = 1, limit = 20) => {
-    return apiRequest(`/listener/payout/requests?page=${page}&limit=${limit}`);
+  getRequests: async (page = 1, limit = 20, status = 'all') => {
+    const statusParam = status && status !== 'all' ? `&status=${encodeURIComponent(status)}` : '';
+    return apiRequest(`/listener/payout/requests?page=${page}&limit=${limit}${statusParam}`);
   },
 
   getNotifications: async (limit = 10) => {

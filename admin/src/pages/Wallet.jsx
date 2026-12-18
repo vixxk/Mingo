@@ -12,18 +12,18 @@ import { Skeleton } from '../components/admin/Skeleton'
 export default function Wallet() {
   const navigate = useNavigate()
   const [packages, setPackages] = useState([])
-  const [walletSettings, setWalletSettings] = useState({ coinsPerDiamond: '10', diamondsPerUnit: '1', minWithdrawal: '', tdsRate: '10', creditMin: '3', creditMax: '7' })
+  const [walletSettings, setWalletSettings] = useState({ coinsPerDiamond: '10', diamondsPerUnit: '1', minWithdrawal: '', tdsRate: '10', creditMin: '1', creditMax: '7' })
   const [earningRates, setEarningRates] = useState({ videoPayoutRate: '', audioPayoutRate: '', chatPayoutRate: '' })
   const [loading, setLoading] = useState(true)
   const [toast, setToast] = useState({ visible: false, message: '', type: 'success' })
   const [editingId, setEditingId] = useState(null)
   const [editForm, setEditForm] = useState({
-    coins: '', price: '', originalPrice: '', tag: '', subTag: '', discount: '', isPopular: false,
+    coins: '', price: '', originalPrice: '', tag: '', subTag: '', discount: '', googleProductId: '', offerGoogleProductId: '', isPopular: false,
   })
   const [deleteConfirm, setDeleteConfirm] = useState({ visible: false, id: null })
   const [showAddForm, setShowAddForm] = useState(false)
   const [addForm, setAddForm] = useState({
-    coins: '', price: '', originalPrice: '', tag: '', subTag: '', discount: '', isPopular: false,
+    coins: '', price: '', originalPrice: '', tag: '', subTag: '', discount: '', googleProductId: '', offerGoogleProductId: '', isPopular: false,
   })
   const [saving, setSaving] = useState(false)
 
@@ -49,9 +49,9 @@ export default function Wallet() {
       setWalletSettings({
         coinsPerDiamond: String(Math.round(ratio * 10) / 10 || 10),
         diamondsPerUnit: '1',
-        minWithdrawal: String(settingsData.minWithdrawalLimit ?? settingsData.minWithdraw ?? ''),
+        minWithdrawal: String(Math.max(3000, Number(settingsData.minWithdrawalLimit ?? settingsData.minWithdraw ?? 3000) || 3000)),
         tdsRate: String(settingsData.tdsRate ?? 10),
-        creditMin: String(settingsData.payoutCreditDaysMin ?? 3),
+        creditMin: String(settingsData.payoutCreditDaysMin ?? 1),
         creditMax: String(settingsData.payoutCreditDaysMax ?? 7),
       })
 
@@ -80,6 +80,8 @@ export default function Wallet() {
       tag: pkg.tag ?? '',
       subTag: pkg.subTag ?? '',
       discount: String(pkg.discount ?? ''),
+      googleProductId: pkg.googleProductId ?? '',
+      offerGoogleProductId: pkg.offerGoogleProductId ?? '',
       isPopular: pkg.isPopular ?? false,
     })
     setShowAddForm(false)
@@ -99,12 +101,22 @@ export default function Wallet() {
         tag: editForm.tag || undefined,
         subTag: editForm.subTag || undefined,
         discount: editForm.discount ? Number(editForm.discount) : undefined,
+        googleProductId: editForm.googleProductId.trim() || undefined,
+        offerGoogleProductId: editForm.offerGoogleProductId.trim(),
         isPopular: editForm.isPopular,
       }
       await adminAPI.updateCoinPackage(id, payload)
       const updated = packages.map(p => {
         if (p._id === id) {
-          return { ...p, ...payload, originalPrice: payload.originalPrice ?? p.originalPrice, discount: payload.discount ?? p.discount, tag: payload.tag ?? p.tag, subTag: payload.subTag ?? p.subTag }
+          return {
+            ...p,
+            ...payload,
+            originalPrice: payload.originalPrice ?? p.originalPrice,
+            discount: payload.discount ?? p.discount,
+            tag: payload.tag ?? p.tag,
+            subTag: payload.subTag ?? p.subTag,
+            googleProductId: payload.googleProductId ?? p.googleProductId,
+          }
         }
         if (payload.isPopular && p._id !== id) {
           return { ...p, isPopular: false }
@@ -158,6 +170,8 @@ export default function Wallet() {
         tag: addForm.tag || undefined,
         subTag: addForm.subTag || undefined,
         discount: addForm.discount ? Number(addForm.discount) : undefined,
+        googleProductId: addForm.googleProductId.trim() || undefined,
+        offerGoogleProductId: addForm.offerGoogleProductId.trim() || undefined,
         isPopular: addForm.isPopular,
       }
       const res = await adminAPI.addCoinPackage(payload)
@@ -167,7 +181,7 @@ export default function Wallet() {
         : [...packages, newPkg]
       setPackages(updated)
       setShowAddForm(false)
-      setAddForm({ coins: '', price: '', originalPrice: '', tag: '', subTag: '', discount: '', isPopular: false })
+      setAddForm({ coins: '', price: '', originalPrice: '', tag: '', subTag: '', discount: '', googleProductId: '', offerGoogleProductId: '', isPopular: false })
       showToast('Package added successfully')
     } catch (e) {
       showToast(e.message || 'Failed to add package', 'error')
@@ -194,6 +208,11 @@ export default function Wallet() {
   const handleSaveWalletSettings = async () => {
     if (!walletSettings.coinsPerDiamond || !walletSettings.minWithdrawal) {
       showToast('All wallet settings fields are required', 'error')
+      return
+    }
+    const minWithdrawNum = Number(walletSettings.minWithdrawal)
+    if (isNaN(minWithdrawNum) || minWithdrawNum < 3000) {
+      showToast('Minimum payout amount must be at least ₹3000', 'error')
       return
     }
     const tds = Number(walletSettings.tdsRate)
@@ -372,6 +391,40 @@ export default function Wallet() {
                 </div>
               ))}
             </div>
+            <div className="wallet-tag-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
+              <div>
+                <label style={{ color: 'var(--text-secondary)', fontSize: 10, fontWeight: 600, display: 'block', marginBottom: 3 }}>
+                  Play Product ID
+                </label>
+                <input
+                  value={addForm.googleProductId}
+                  onChange={e => setAddForm({ ...addForm, googleProductId: e.target.value })}
+                  placeholder={addForm.coins ? `mingo_coins_${addForm.coins}` : 'e.g. mingo_coins_80'}
+                  type="text"
+                  style={{
+                    width: '100%', backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border)',
+                    borderRadius: 8, color: '#fff', padding: '7px 10px', fontSize: 13,
+                    outline: 'none', boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+              <div>
+                <label style={{ color: 'var(--text-secondary)', fontSize: 10, fontWeight: 600, display: 'block', marginBottom: 3 }}>
+                  Offer Product ID (Starter Offer)
+                </label>
+                <input
+                  value={addForm.offerGoogleProductId}
+                  onChange={e => setAddForm({ ...addForm, offerGoogleProductId: e.target.value })}
+                  placeholder="e.g. mingo_coins_80_offer"
+                  type="text"
+                  style={{
+                    width: '100%', backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border)',
+                    borderRadius: 8, color: '#fff', padding: '7px 10px', fontSize: 13,
+                    outline: 'none', boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+            </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12 }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', color: 'var(--text-secondary)', fontSize: 13 }}>
                 <input
@@ -397,7 +450,7 @@ export default function Wallet() {
                 {saving ? 'Saving...' : 'Add Package'}
               </button>
               <button
-                onClick={() => { setShowAddForm(false); setAddForm({ coins: '', price: '', originalPrice: '', tag: '', discount: '', isPopular: false }) }}
+                onClick={() => { setShowAddForm(false); setAddForm({ coins: '', price: '', originalPrice: '', tag: '', subTag: '', discount: '', googleProductId: '', offerGoogleProductId: '', isPopular: false }) }}
                 style={{
                   padding: '10px 16px', borderRadius: 10, border: '1px solid var(--border)',
                   cursor: 'pointer', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', fontSize: 14, fontWeight: 600,
@@ -473,6 +526,40 @@ export default function Wallet() {
                         />
                       </div>
                     ))}
+                  </div>
+                  <div className="wallet-tag-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
+                    <div>
+                      <label style={{ color: 'var(--text-secondary)', fontSize: 10, fontWeight: 600, display: 'block', marginBottom: 3 }}>
+                        Play Product ID
+                      </label>
+                      <input
+                        value={editForm.googleProductId}
+                        onChange={e => setEditForm({ ...editForm, googleProductId: e.target.value })}
+                        placeholder={editForm.coins ? `mingo_coins_${editForm.coins}` : 'e.g. mingo_coins_80'}
+                        type="text"
+                        style={{
+                          width: '100%', backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border)',
+                          borderRadius: 8, color: '#fff', padding: '7px 10px', fontSize: 13,
+                          outline: 'none', boxSizing: 'border-box',
+                        }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ color: 'var(--text-secondary)', fontSize: 10, fontWeight: 600, display: 'block', marginBottom: 3 }}>
+                        Offer Product ID (Starter Offer)
+                      </label>
+                      <input
+                        value={editForm.offerGoogleProductId}
+                        onChange={e => setEditForm({ ...editForm, offerGoogleProductId: e.target.value })}
+                        placeholder="e.g. mingo_coins_80_offer"
+                        type="text"
+                        style={{
+                          width: '100%', backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border)',
+                          borderRadius: 8, color: '#fff', padding: '7px 10px', fontSize: 13,
+                          outline: 'none', boxSizing: 'border-box',
+                        }}
+                      />
+                    </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', color: 'var(--text-secondary)', fontSize: 13 }}>
@@ -553,6 +640,31 @@ export default function Wallet() {
                           fontSize: 11, fontWeight: 700,
                         }}>
                           {pkg.subTag}
+                        </span>
+                      )}
+                      <span style={{
+                        padding: '2px 6px', borderRadius: 4,
+                        background: 'var(--bg-tertiary)', border: '1px solid var(--border)',
+                        color: 'var(--text-secondary)', fontSize: 11, fontFamily: 'monospace',
+                      }}>
+                        SKU: {pkg.googleProductId || `mingo_coins_${pkg.coins}`}
+                      </span>
+                      {pkg.offerGoogleProductId && (
+                        <span style={{
+                          padding: '2px 6px', borderRadius: 4,
+                          background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.3)',
+                          color: '#34D399', fontSize: 11, fontFamily: 'monospace', fontWeight: 600,
+                        }}>
+                          Offer SKU: {pkg.offerGoogleProductId}
+                        </span>
+                      )}
+                      {(pkg.isPopupOnly || String(pkg.id) === '14' || pkg.googleProductId === 'mingo_coins_75') && (
+                        <span style={{
+                          padding: '2px 6px', borderRadius: 4,
+                          background: 'rgba(248,113,113,0.14)', border: '1px solid rgba(248,113,113,0.35)',
+                          color: '#FCA5A5', fontSize: 11, fontWeight: 700,
+                        }}>
+                          Empty Wallet Pop-up Only (Hidden from Recharge Page)
                         </span>
                       )}
                     </div>
@@ -653,7 +765,8 @@ export default function Wallet() {
             <input
               value={walletSettings.minWithdrawal}
               onChange={e => setWalletSettings({ ...walletSettings, minWithdrawal: e.target.value })}
-              placeholder="e.g. 500"
+              placeholder="e.g. 3000"
+              min={3000}
               type="number"
               style={{
                 width: '100%', backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border)',
@@ -738,7 +851,7 @@ export default function Wallet() {
               </span>
             </div>
             <div style={{ marginTop: 6, fontSize: 11, color: 'var(--text-muted)', fontWeight: 500 }}>
-              The credit window shown to listeners ("Amount will be credited within X–Y days"). Use the same value in both fields for a fixed day.
+              The credit window shown to listeners (&quot;Payout timeline: X–Y working days&quot;). Use the same value in both fields for a fixed day.
             </div>
           </div>
           <button

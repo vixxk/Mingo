@@ -5,6 +5,7 @@ import {
   IoBan, IoHourglass, IoSearch,
 } from 'react-icons/io5'
 import { adminAPI } from '../utils/api'
+import { sortByLatest } from '../utils/sortByLatest'
 import ToastNotification from '../components/shared/ToastNotification'
 import { Skeleton } from '../components/admin/Skeleton'
 import { DateRangeFilterBar } from '../components/admin/DateRangeFilter'
@@ -103,7 +104,7 @@ export default function MemberReports() {
       const res = await adminAPI.getMemberReports(params)
       const data = res.data || res
       const list = data.reports || data || []
-      setReports(Array.isArray(list) ? list : [])
+      setReports(sortByLatest(Array.isArray(list) ? list : [], ['createdAt', 'updatedAt']))
       const total = data.total || list.length
       setTotalPages(Math.ceil(total / 20))
       setTotalReports(data.totalAll || total)

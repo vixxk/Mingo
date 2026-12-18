@@ -13,6 +13,7 @@ const useIsMobile = (breakpoint = 767) => {
 }
 import { useNavigate } from 'react-router-dom'
 import { adminAPI, authAPI } from '../utils/api'
+import { sortByLatest } from '../utils/sortByLatest'
 
 const navigateTo = (navigate, path) => {
   window.scrollTo(0, 0)
@@ -216,7 +217,7 @@ export default function Dashboard() {
         const actsRes = await adminAPI.getActivities(5)
         const actsData = actsRes.data || actsRes
         const activitiesList = Array.isArray(actsData) ? actsData : (actsData.activities || [])
-        setActivities(activitiesList)
+        setActivities(sortByLatest(activitiesList, ['createdAt', 'updatedAt']))
       } catch {
         setActivities([])
       }

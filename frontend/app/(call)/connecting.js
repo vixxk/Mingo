@@ -232,6 +232,7 @@ export default function ConnectingScreen() {
   };
 
   const isCancelledRef = useRef(false);
+  const isSampleCallRef = useRef(false);
 
   const handleCancel = useCallback(() => {
     isCancelledRef.current = true;
@@ -243,10 +244,12 @@ export default function ConnectingScreen() {
     const targetUserId = partnerListenerIdRef.current || listenerId;
     const currentSessionId = realCallIdRef.current || initialCallId;
     console.log('[Connecting] Cancelling call for listener:', targetUserId, 'Session:', currentSessionId);
-    socketService.emit('call_cancelled', { 
-      userId: targetUserId, 
-      sessionId: currentSessionId 
-    });
+    if (!isSampleCallRef.current) {
+      socketService.emit('call_cancelled', { 
+        userId: targetUserId, 
+        sessionId: currentSessionId 
+      });
+    }
     if (currentSessionId) {
       callAPI.endCall(currentSessionId).catch(err => {
         console.log('[Connecting] REST callAPI.endCall on cancel error:', err.message);
@@ -512,6 +515,27 @@ export default function ConnectingScreen() {
               return;
             }
 
+            // Sample / fake listener profile: ring without answering, then open Missed Call (no coin deduction)
+            if (sessionRes.data?.isSample) {
+              isSampleCallRef.current = true;
+              const ringMs = Math.max(5, Number(sessionRes.data?.ringDurationSeconds) || 20) * 1000;
+              callTimeoutRef.current = setTimeout(() => {
+                if (isCancelledRef.current) return;
+                socketService.off('call_accepted');
+                socketService.off('call_rejected');
+                socketService.off('call_validation_failed');
+                stopRingtone();
+                callAPI.endCall(finalSessionId).catch(() => {});
+                goToMissedCall(
+                  partnerNameRef.current || name || 'Listener',
+                  partnerListenerIdRef.current || listenerId,
+                  partnerAvatarIndexRef.current || avatarIndex || '0',
+                  partnerGenderRef.current || gender || 'Female'
+                );
+              }, ringMs);
+              return;
+            }
+
             // 2. Signal the listener with the real IDs
             socketService.emit('call_incoming', {
               listenerId,
@@ -554,7 +578,7 @@ export default function ConnectingScreen() {
         }
 
         // Timeout if no response after 30 seconds
-        if (isRandom !== 'true') {
+        if (isRandom !== 'true' && !isSampleCallRef.current) {
           callTimeoutRef.current = setTimeout(() => {
             socketService.off('call_accepted');
             socketService.off('call_rejected');
@@ -605,7 +629,7 @@ export default function ConnectingScreen() {
         style={StyleSheet.absoluteFill}
       />
 
-      <View style={[styles.topSection, { paddingTop: insets.top + vs(30) }]}>
+      <View style={[styles.topSection, { paddingTop: vs(16) }]}>
         <Animated.View style={[styles.avatarRing, { transform: [{ scale: pulseAnim }] }]}>
           <Image
             source={{ uri: getAvatarUrl(partnerGender, partnerAvatarIndex) }}

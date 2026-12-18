@@ -10,7 +10,40 @@ import { router } from 'expo-router';
 let OneSignal = null;
 let LogLevel = null;
 let isClickListenerRegistered = false;
+let isForegroundListenerRegistered = false;
 let isOneSignalInitialized = false;
+
+const recentSystemNotifKeys = new Map();
+const DEDUP_WINDOW_MS = 60 * 1000;
+
+export function buildPayoutNotificationKey(payload = {}) {
+  const pid = payload?.payoutId ? String(payload.payoutId) : '';
+  const status = payload?.status ? String(payload.status) : '';
+  const title = payload?.title ? String(payload.title) : '';
+  return pid ? `payout:${pid}:${status}:${title}` : '';
+}
+
+export function markSystemNotificationSeen(key) {
+  if (!key) return;
+  const now = Date.now();
+  for (const [k, ts] of recentSystemNotifKeys.entries()) {
+    if (now - ts > DEDUP_WINDOW_MS) {
+      recentSystemNotifKeys.delete(k);
+    }
+  }
+  recentSystemNotifKeys.set(key, now);
+}
+
+export function wasSystemNotificationSeenRecently(key) {
+  if (!key) return false;
+  const ts = recentSystemNotifKeys.get(key);
+  if (!ts) return false;
+  if (Date.now() - ts > DEDUP_WINDOW_MS) {
+    recentSystemNotifKeys.delete(key);
+    return false;
+  }
+  return true;
+}
 
 const isExpoGo = Constants.appOwnership === 'expo' || Constants.executionEnvironment === 'storeClient';
 const hasOneSignalNativeModule = !isExpoGo && !!(
@@ -79,7 +112,29 @@ export async function initializeOneSignal(userId, role) {
       OneSignal.User.addTag('role', sanitizedRole);
     }
 
-    // Register notification click listener if not already registered
+    // Register notification click & foreground display listeners once
+    if (!isForegroundListenerRegistered && OneSignal?.Notifications?.addEventListener) {
+      OneSignal.Notifications.addEventListener('foregroundWillDisplay', (event) => {
+        try {
+          const notif = event.getNotification?.();
+          const data = notif?.additionalData || {};
+          if (data?.type === 'payout') {
+            markSystemNotificationSeen(
+              buildPayoutNotificationKey({
+                payoutId: data.payoutId,
+                status: data.status,
+                title: notif?.title,
+              })
+            );
+            notif?.display?.();
+          }
+        } catch (fgErr) {
+          console.log('[OneSignal] foregroundWillDisplay error:', fgErr?.message);
+        }
+      });
+      isForegroundListenerRegistered = true;
+    }
+
     if (!isClickListenerRegistered) {
       OneSignal.Notifications.addEventListener('click', (event) => {
         try {
@@ -108,9 +163,11 @@ export async function initializeOneSignal(userId, role) {
             }
             router.push('/(listener)');
           } else if (data?.type === 'payout') {
-            // Payout update (submitted/approved/paid/rejected...) — open the Payout screen
-            console.log('[OneSignal] User tapped payout notification — opening Payout screen');
-            router.push('/(listener)/payout');
+            // Payout update (submitted/paid/on_hold/rejected/message) — open Payout History & Updates
+            console.log('[OneSignal] User tapped payout notification — opening Payout History');
+            const rawUrl = String(data?.url || '/payout-history');
+            const normalizedUrl = rawUrl.replace(/^\/\(listener\)/, '');
+            router.push(normalizedUrl || '/payout-history');
           } else if (data?.conversationId) {
             router.push({
               pathname: '/chat',
@@ -176,24 +233,23 @@ export async function logoutOneSignal() {
 // --- 2. Expo Notifications Mocks and Fallbacks (For Backwards-Compatibility) ---
 let Notifications = {
   setNotificationHandler: () => {},
-  AndroidImportance: { MAX: 4 },
+  AndroidImportance: { MAX: 5, HIGH: 4 },
   setNotificationChannelAsync: async () => {},
   getPermissionsAsync: async () => ({ status: 'granted', granted: true }),
   requestPermissionsAsync: async () => ({ status: 'granted', granted: true }),
   getExpoPushTokenAsync: async () => ({ data: null }),
+  scheduleNotificationAsync: async () => null,
   addNotificationReceivedListener: () => ({ remove: () => {} }),
   addNotificationResponseReceivedListener: () => ({ remove: () => {} }),
 };
 
-if (!isExpoGo) {
-  try {
-    const RealNotifications = require('expo-notifications');
-    if (RealNotifications) {
-      Notifications = RealNotifications;
-    }
-  } catch (e) {
-    console.warn('Failed to load real expo-notifications, using mock:', e.message);
+try {
+  const RealNotifications = require('expo-notifications');
+  if (RealNotifications) {
+    Notifications = RealNotifications;
   }
+} catch (e) {
+  console.warn('Failed to load real expo-notifications, using mock:', e.message);
 }
 
 export { Notifications };
@@ -222,28 +278,78 @@ Notifications.setNotificationHandler({
     const suppress = isCallPush && (!appActive ? nativeHandlesCall : true);
 
     return {
-      shouldShowAlert: !suppress,
+      shouldShowBanner: !suppress,
+      shouldShowList: !suppress,
       shouldPlaySound: !suppress,
       shouldSetBadge: !isCallPush,
     };
   },
 });
 
+export async function ensureAndroidNotificationChannels() {
+  if (Platform.OS !== 'android') return;
+  try {
+    await Notifications.setNotificationChannelAsync('default', {
+      name: 'General Notifications',
+      importance: Notifications.AndroidImportance?.MAX ?? 5,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#A855F7',
+      sound: 'default',
+    });
+    await Notifications.setNotificationChannelAsync('payouts', {
+      name: 'Payout Updates',
+      description: 'Notifications for listener payout status, reference IDs, and admin messages',
+      importance: Notifications.AndroidImportance?.MAX ?? 5,
+      vibrationPattern: [0, 250, 200, 250],
+      lightColor: '#10B981',
+      sound: 'default',
+    });
+  } catch (e) {
+    console.log('Error setting notification channel:', e?.message);
+  }
+}
+
+export async function presentLocalSystemNotification({ title, body, data = {}, channelId = 'payouts', dedupKey = '' }) {
+  if (!title || !body) return false;
+  if (dedupKey && wasSystemNotificationSeenRecently(dedupKey)) {
+    return false;
+  }
+
+  try {
+    if (dedupKey) {
+      markSystemNotificationSeen(dedupKey);
+    }
+    await ensureAndroidNotificationChannels();
+
+    const perm = await Notifications.getPermissionsAsync();
+    if (perm?.status !== 'granted') {
+      const requested = await Notifications.requestPermissionsAsync();
+      if (requested?.status !== 'granted') {
+        return false;
+      }
+    }
+
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: String(title),
+        body: String(body),
+        data: data || {},
+        sound: 'default',
+        ...(Platform.OS === 'android' ? { channelId, color: '#10B981' } : {}),
+      },
+      trigger: null,
+    });
+    return true;
+  } catch (err) {
+    console.log('[Notifications] presentLocalSystemNotification error:', err?.message);
+    return false;
+  }
+}
+
 export async function registerForPushNotificationsAsync() {
   let token;
 
-  if (Platform.OS === 'android') {
-    try {
-      await Notifications.setNotificationChannelAsync('default', {
-        name: 'default',
-        importance: Notifications.AndroidImportance.MAX,
-        vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#A855F7',
-      });
-    } catch (e) {
-      console.log('Error setting notification channel:', e);
-    }
-  }
+  await ensureAndroidNotificationChannels();
 
   if (Device.isDevice || Constants.appOwnership === 'expo') {
     const { status: existingStatus } = await Notifications.getPermissionsAsync();
@@ -254,6 +360,12 @@ export async function registerForPushNotificationsAsync() {
     }
     if (finalStatus !== 'granted') {
       console.warn('Failed to get push token for push notification!');
+      return null;
+    }
+
+    // Expo Go on Android SDK 53+ disables remote Expo push token retrieval,
+    // while local system notifications & channels continue working cleanly.
+    if (isExpoGo && Platform.OS === 'android') {
       return null;
     }
 

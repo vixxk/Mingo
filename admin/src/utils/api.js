@@ -257,6 +257,38 @@ export const adminAPI = {
       body: JSON.stringify(data),
     })
   },
+  createAccount: async (data) => {
+    return apiRequest('/admin/accounts', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    })
+  },
+  updateAccountOtpOverride: async (id, data) => {
+    return apiRequest(`/admin/accounts/${id}/otp-override`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    })
+  },
+  updateAccountBalance: async (id, data) => {
+    return apiRequest(`/admin/accounts/${id}/balance`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    })
+  },
+
+  updatePayoutNotes: async (id, data) => {
+    return apiRequest(`/admin/payouts/${id}/notes`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    })
+  },
+
+  sendPayoutMessage: async (id, message) => {
+    return apiRequest(`/admin/payouts/${id}/message`, {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    })
+  },
 
   getSettings: async () => {
     return apiRequest('/admin/settings')
@@ -417,6 +449,39 @@ export const adminAPI = {
     return apiRequest('/admin/notifications/send', {
       method: 'POST',
       body: JSON.stringify(data),
+    })
+  },
+
+  // Sample / Fake Listener Profiles
+  getSampleListeners: async () => {
+    return apiRequest('/admin/sample-listeners')
+  },
+  createSampleListener: async (data) => {
+    return apiRequest('/admin/sample-listeners', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    })
+  },
+  updateSampleListener: async (id, data) => {
+    return apiRequest(`/admin/sample-listeners/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    })
+  },
+  deleteSampleListener: async (id) => {
+    return apiRequest(`/admin/sample-listeners/${id}`, {
+      method: 'DELETE',
+    })
+  },
+  resetSampleListeners: async () => {
+    return apiRequest('/admin/sample-listeners/reset', {
+      method: 'POST',
+    })
+  },
+  getOfferIconUploadUrl: async (payload) => {
+    return apiRequest('/admin/offer-icon/upload-url', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     })
   },
 

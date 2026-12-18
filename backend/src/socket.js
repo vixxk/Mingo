@@ -328,8 +328,9 @@ const initSocket = (server) => {
         }
 
         // Prevent user/listener from responding to messages from admin
+        const isSampleConv = Boolean(conversation.sampleListenerId);
         const otherParticipantId = conversation.participants.find(p => p.toString() !== senderId.toString());
-        if (otherParticipantId) {
+        if (otherParticipantId && !isSampleConv) {
           const otherUser = await User.findById(otherParticipantId);
           if (otherUser && (otherUser.role === 'ADMIN' || otherUser.role.endsWith('_ADMIN'))) {
             if (sender.role !== 'ADMIN' && !sender.role.endsWith('_ADMIN')) {
@@ -475,6 +476,12 @@ const initSocket = (server) => {
           });
           await message.save();
 
+          if (isSampleConv) {
+            await Conversation.findByIdAndUpdate(conversationId, { lastMessage: message._id });
+            io.to(conversationId).emit('receive_message', message);
+            return;
+          }
+
           const recipientId = conversation.participants.find(p => p.toString() !== senderId.toString());
           const recipientIdStr = recipientId ? recipientId.toString() : null;
           
@@ -536,6 +543,14 @@ const initSocket = (server) => {
 
       // --- BALANCE CHECK (after free messages used) ---
       if (isUserRole) {
+        if (isSampleConv) {
+          // Sample listener profiles never reply or deduct coins in chat
+          socket.emit('message_error', {
+            type: 'waiting_for_reply',
+            error: 'Waiting for listener to reply.',
+          });
+          return;
+        }
         // Check if there's an active chat session
         const hasActiveSession = conversation.chatSession && conversation.chatSession.active;
 

@@ -25,7 +25,6 @@ import { ms, s, vs } from '../../utils/responsive';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ratingAPI, walletAPI, userAPI } from '../../utils/api';
 import StatusPopup from '../../components/shared/StatusPopup';
-import CenteredOfferPopup from '../../components/shared/CenteredOfferPopup';
 import { BRAND } from '../../utils/brand';
 
 // Enable smooth chip re-layout animations on Android
@@ -246,10 +245,13 @@ export default function CallFeedbackScreen() {
   };
 
   const goHomeRef = useRef(false);
-  const goHome = () => {
+  const goHome = async () => {
     if (goHomeRef.current) return;
     goHomeRef.current = true;
     allowNavigationRef.current = true;
+    try {
+      await AsyncStorage.setItem('pendingPostCallPromo', 'true');
+    } catch (e) {}
     try {
       router.dismissAll();
     } catch (e) {}

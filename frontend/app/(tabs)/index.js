@@ -11,6 +11,8 @@ import {
   RefreshControl,
   BackHandler,
   AppState,
+  Platform,
+  DeviceEventEmitter,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
@@ -22,10 +24,12 @@ import { ms, s, vs, wp, hp, SCREEN_WIDTH } from '../../utils/responsive';
 import { getAvatarUrl } from '../../utils/avatars';
 import { walletAPI, listenersAPI, authAPI, callAPI, notificationAPI, adsAPI } from '../../utils/api';
 import { socketService } from '../../utils/socket';
+import { iapService } from '../../utils/iap';
 import CoinsOfferPopup from '../../components/shared/CoinsOfferPopup';
-import CenteredOfferPopup from '../../components/shared/CenteredOfferPopup';
 import InsufficientBalancePopup from '../../components/shared/InsufficientBalancePopup';
 import NotificationsPopup from '../../components/shared/NotificationsPopup';
+import PaymentStateOverlay from '../../components/shared/PaymentStateOverlay';
+import { useDirectPlayPurchase } from '../../utils/useDirectPlayPurchase';
 import AdSlider from '../../components/shared/AdSlider';
 import HomeSkeleton from '../../components/HomeSkeleton';
 import { BRAND } from '../../utils/brand';
@@ -529,11 +533,38 @@ export default function HomeScreen() {
 
   const [ads, setAds] = useState([]);
   const [sliderInterval, setSliderInterval] = useState(4);
-  const [showCenteredOffer, setShowCenteredOffer] = useState(false);
   const [showCoinsOffer, setShowCoinsOffer] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false);
+
+  const {
+    paymentOverlay,
+    startDirectPurchase,
+    retryPurchase,
+    closeOverlay,
+  } = useDirectPlayPurchase();
+
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener('walletBalanceUpdated', (payload) => {
+      if (typeof payload?.coins === 'number') {
+        balanceRef.current = payload.coins;
+        setCoinBalance(payload.coins);
+      }
+    });
+    return () => sub.remove();
+  }, []);
   const [signupTimestamp, setSignupTimestamp] = useState(Date.now());
+  const promoConfigRef = useRef(null);
+  const simTimerRef = useRef(null);
+  const simSchedulingRef = useRef(false);
+  const hasLoadedBalanceRef = useRef(false);
+  const isScreenFocusedRef = useRef(false);
+  const showCoinsOfferRef = useRef(false);
+  const showInsufficientBalanceRef = useRef(false);
+
+  useEffect(() => {
+    showCoinsOfferRef.current = showCoinsOffer;
+  }, [showCoinsOffer]);
 
   const loadRealData = useCallback(async () => {
     try {
@@ -559,39 +590,114 @@ export default function HomeScreen() {
       console.error('Error loading avatar:', e);
     }
 
+    let loadedPackages = [];
+    let loadedPromo = promoConfigRef.current;
     try {
-      const balRes = await walletAPI.getBalance();
+      const [balRes, pkgResult, promoResult] = await Promise.all([
+        walletAPI.getBalance(),
+        walletAPI.getPackages().catch((pkgErr) => {
+          console.log('Error fetching packages for offer:', pkgErr);
+          return null;
+        }),
+        walletAPI.getPromoConfig().catch((promoErr) => {
+          console.log('Promo config fetch fallback:', promoErr?.message);
+          return null;
+        }),
+      ]);
+
+      if (Array.isArray(pkgResult?.data?.packages)) {
+        loadedPackages = pkgResult.data.packages;
+      }
+      if (promoResult?.data) {
+        promoConfigRef.current = promoResult.data;
+        loadedPromo = promoResult.data;
+      }
+
+      const loCfg = loadedPromo?.limitedOfferPopup || {};
+      const useCustomPricing = loCfg.pricingMode === 'custom';
+      const targetPkg =
+        loadedPackages.find((p) => String(p.id || p._id) === String(loCfg.packageId || '1')) ||
+        loadedPackages.find((p) => Number(p.coins) === 80) ||
+        loadedPackages[0];
+
+      if (useCustomPricing || targetPkg) {
+        const isStarterTarget =
+          (targetPkg && (String(targetPkg.id || targetPkg._id) === '1' || (targetPkg.tag && targetPkg.tag.toLowerCase() === 'starter offer'))) ||
+          String(loCfg.packageId || '1') === '1';
+        const offerSku = isStarterTarget
+          ? (targetPkg?.offerGoogleProductId || loCfg.starterOfferProductId || 'mingo_coins_80_offer')
+          : (targetPkg?.googleProductId || (targetPkg?.coins ? `mingo_coins_${targetPkg.coins}` : 'mingo_coins_80_offer'));
+
+        const resolvedCoins = useCustomPricing
+          ? (Number(loCfg.customCoins) || 80)
+          : (Number(targetPkg?.coins) || 80);
+        const resolvedOrig = useCustomPricing
+          ? (Number(loCfg.customOriginalPrice) || 62)
+          : (Number(targetPkg?.originalPrice ?? targetPkg?.price) || 62);
+        let resolvedNew = useCustomPricing
+          ? (Number(loCfg.customNewPrice) || 31)
+          : (offerSku === 'mingo_coins_80_offer'
+              ? Math.round(resolvedOrig * 0.5)
+              : (Number(targetPkg?.price) || 62));
+        let resolvedDisplayPrice = '';
+        let resolvedOfferToken = null;
+
+        if (!useCustomPricing && Platform.OS === 'android' && iapService.isSupportedRuntime() && offerSku) {
+          try {
+            const playProducts = await iapService.fetchPlayProducts([offerSku]);
+            const playItem = playProducts.get(offerSku);
+            if (playItem) {
+              if (typeof playItem.price === 'number') {
+                resolvedNew = playItem.price;
+              }
+              if (playItem.displayPrice) {
+                resolvedDisplayPrice = playItem.displayPrice;
+              }
+              if (playItem.offerToken) {
+                resolvedOfferToken = playItem.offerToken;
+              }
+            }
+          } catch (iapOfferErr) {
+            console.log('Starter offer Play fetch fallback:', iapOfferErr?.message);
+          }
+        }
+
+        const adminTitle = typeof loCfg.title === 'string' ? loCfg.title.trim() : '';
+        const computedDiscount =
+          targetPkg?.discount > 0
+            ? targetPkg.discount
+            : (resolvedOrig > resolvedNew ? Math.round(((resolvedOrig - resolvedNew) / resolvedOrig) * 100) : 0);
+
+        setTopOffer({
+          subtitle: (typeof loCfg.subtitle === 'string' && loCfg.subtitle.trim()) || 'Limited Time Offer',
+          title: adminTitle || (computedDiscount > 0 ? `${computedDiscount}% Off` : (targetPkg?.tag || 'Starter Offer')),
+          isCustomTitle: Boolean(adminTitle),
+          coins: resolvedCoins,
+          originalPrice: resolvedOrig,
+          newPrice: resolvedNew,
+          displayPrice: resolvedDisplayPrice,
+          iconType: loCfg.iconType || 'gift_image',
+          customImageUrl: loCfg.customImageUrl || '',
+          ctaText: typeof loCfg.ctaText === 'string' ? loCfg.ctaText.trim() : '',
+          packageId: targetPkg ? (targetPkg.id || targetPkg._id) : (loCfg.packageId || '1'),
+          googleProductId: offerSku,
+          offerToken: resolvedOfferToken,
+        });
+      }
+
       if (balRes?.data) {
         const liveCoins = balRes.data.coins || 0;
         balanceRef.current = liveCoins;
+        hasLoadedBalanceRef.current = true;
         setCoinBalance(liveCoins);
         setDiamondBalance(balRes.data.diamonds || Math.floor(liveCoins / 10));
-        setIsFirstPurchaseEligible(!!balRes.data.isFirstPurchaseEligible);
         if (balRes.data.signupTimestamp) {
           const actualSignupTime = new Date(balRes.data.signupTimestamp).getTime();
           const expiry = actualSignupTime + 6 * 3600 * 1000;
           setDiscountTimeLeft(Math.max(0, Math.floor((expiry - Date.now()) / 1000)));
           setSignupTimestamp(actualSignupTime);
         }
-
-        try {
-          const pkgRes = await walletAPI.getPackages();
-          if (pkgRes?.data?.packages && pkgRes.data.packages.length > 0) {
-            const targetPkg = pkgRes.data.packages.find(p => p.coins === 80) || pkgRes.data.packages[0];
-            if (targetPkg) {
-              setTopOffer({
-                title: targetPkg.discount > 0 ? `${targetPkg.discount}% Off` : 'Starter Offer',
-                coins: targetPkg.coins,
-                originalPrice: targetPkg.originalPrice,
-                newPrice: targetPkg.price,
-                iconUrl: targetPkg.iconUrl,
-                packageId: targetPkg.id || targetPkg._id,
-              });
-            }
-          }
-        } catch (pkgErr) {
-          console.log('Error fetching packages for offer:', pkgErr);
-        }
+        setIsFirstPurchaseEligible(!!balRes.data.isFirstPurchaseEligible);
       }
     } catch (e) {
       console.log('Wallet fetch fallback:', e.message);
@@ -684,10 +790,189 @@ export default function HomeScreen() {
 
   // Cards do not auto-update in real-time; users pull to refresh or re-focus to load new data
 
+  const maybeTriggerEmptyWalletSim = useCallback(async () => {
+    if (simSchedulingRef.current) return;
+    simSchedulingRef.current = true;
+    try {
+      // Only trigger after a fresh login / signup, and never when another popup is in the way
+      const pendingSimOnLogin = await AsyncStorage.getItem('pendingEmptyWalletSimOnLogin');
+      if (pendingSimOnLogin !== 'true') return;
+
+      if (!promoConfigRef.current) {
+        try {
+          const promoRes = await walletAPI.getPromoConfig();
+          if (promoRes?.data) {
+            promoConfigRef.current = promoRes.data;
+          }
+        } catch (promoErr) {}
+      }
+
+      const sim = promoConfigRef.current?.emptyWalletSimulation;
+      if (!sim || sim.enabled === false) return;
+
+      if (!hasLoadedBalanceRef.current) {
+        try {
+          const balRes = await walletAPI.getBalance();
+          if (balRes?.data?.coins !== undefined) {
+            balanceRef.current = balRes.data.coins || 0;
+            hasLoadedBalanceRef.current = true;
+          }
+        } catch (balErr) {}
+      }
+
+      if (balanceRef.current !== 0) {
+        if (hasLoadedBalanceRef.current) {
+          await AsyncStorage.removeItem('pendingEmptyWalletSimOnLogin');
+        }
+        return;
+      }
+
+      const pendingWelcome = await AsyncStorage.getItem('pendingWelcomePopup');
+      if (pendingWelcome === 'true') return;
+      const pendingLoginOffers = await AsyncStorage.getItem('showLoginOffers');
+      const pendingCoinsWelcome = await AsyncStorage.getItem('welcomeCoinsOfferPending');
+      if (pendingLoginOffers === 'true' || pendingCoinsWelcome === 'true') return;
+      if (showCoinsOfferRef.current || showInsufficientBalanceRef.current) return;
+
+      const userStr = await AsyncStorage.getItem('user');
+      if (!userStr) return;
+      const user = JSON.parse(userStr);
+      if (String(user.role || 'USER').toUpperCase() !== 'USER') return;
+      const uid = user._id || user.id || 'default';
+
+      if (sim.firstLoginOnly === true) {
+        const alreadyTriggered = await AsyncStorage.getItem(`hasTriggeredFirstLoginSim_${uid}`);
+        if (alreadyTriggered === 'true') {
+          await AsyncStorage.removeItem('pendingEmptyWalletSimOnLogin');
+          return;
+        }
+      } else {
+        const cooldownMs = Math.max(0, Number(sim.cooldownMinutes) || 0) * 60 * 1000;
+        if (cooldownMs > 0) {
+          const lastAtStr = await AsyncStorage.getItem(`lastEmptyWalletSimAt_${uid}`);
+          const lastAt = lastAtStr ? parseInt(lastAtStr, 10) : 0;
+          if (lastAt && Date.now() - lastAt < cooldownMs) {
+            await AsyncStorage.removeItem('pendingEmptyWalletSimOnLogin');
+            return;
+          }
+        }
+      }
+
+      if (simTimerRef.current) {
+        clearTimeout(simTimerRef.current);
+        simTimerRef.current = null;
+      }
+
+      const delayMs = Math.min(60, Math.max(1, Number(sim.delaySeconds) || 4)) * 1000;
+      simTimerRef.current = setTimeout(async () => {
+        simTimerRef.current = null;
+        try {
+          if (!isScreenFocusedRef.current || AppState.currentState === 'background') return;
+          if (balanceRef.current !== 0) return;
+          if (showCoinsOfferRef.current || showInsufficientBalanceRef.current) return;
+          const stillWelcome = await AsyncStorage.getItem('pendingWelcomePopup');
+          if (stillWelcome === 'true') return;
+          const stillPendingLogin = await AsyncStorage.getItem('pendingEmptyWalletSimOnLogin');
+          if (stillPendingLogin !== 'true') return;
+
+          await AsyncStorage.removeItem('pendingEmptyWalletSimOnLogin');
+          await AsyncStorage.setItem(`hasTriggeredFirstLoginSim_${uid}`, 'true');
+          await AsyncStorage.setItem(`lastEmptyWalletSimAt_${uid}`, String(Date.now()));
+
+          const pool = promoConfigRef.current?.sampleCallerPool || [];
+          const picked = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : null;
+          const resolvedName = (sim.callerName && sim.callerName.trim()) || picked?.name || 'Pooja Sharma';
+          const resolvedAvatar =
+            sim.callerName && sim.callerName.trim()
+              ? String(sim.callerAvatarIndex ?? 2)
+              : String(picked?.avatarIndex ?? sim.callerAvatarIndex ?? 2);
+
+          socketService.triggerLocalEvent('simulated_incoming_call', {
+            callId: `sim_${Date.now()}`,
+            callerName: resolvedName,
+            avatarIndex: resolvedAvatar,
+            gender: picked?.gender || 'Female',
+            callType: sim.callType || 'audio',
+            popupTitle: sim.popupTitle || 'Oops! Low Balance',
+            popupMessage: sim.popupMessage || "You don't have enough coins for this call. Recharge ₹49 and get benefits worth ₹59.",
+            ctaText: sim.ctaText || 'Recharge ₹49 Now',
+            offerCoins: Number(sim.offerCoins) || 75,
+            rechargeAmount: Number(sim.rechargeAmount) || 49,
+            benefitAmount: Number(sim.benefitAmount) || 59,
+            packageId: sim.offerPackageId || '14',
+            googleProductId: sim.offerGoogleProductId || 'mingo_coins_75',
+          });
+        } catch (err) {
+          console.log('[Home] Simulated incoming call trigger error:', err?.message);
+        }
+      }, delayMs);
+    } catch (e) {
+      console.log('[Home] Empty wallet simulation check error:', e?.message);
+    } finally {
+      simSchedulingRef.current = false;
+    }
+  }, []);
+
+  const checkPostCallMarketingPopup = useCallback(async () => {
+    try {
+      const pendingPromo = await AsyncStorage.getItem('pendingPostCallPromo');
+      if (pendingPromo !== 'true') return;
+      await AsyncStorage.removeItem('pendingPostCallPromo');
+
+      const pendingWelcome = await AsyncStorage.getItem('pendingWelcomePopup');
+      if (pendingWelcome === 'true') return;
+
+      const mp = promoConfigRef.current?.marketingPopup || {
+        enabled: true,
+        showAfterCall: true,
+        callFrequency: 1,
+        cooldownMinutes: 0,
+      };
+      if (mp.enabled === false || mp.showAfterCall === false) return;
+
+      const countStr = await AsyncStorage.getItem('postCallCompletedCount');
+      const nextCount = (countStr ? parseInt(countStr, 10) : 0) + 1;
+      await AsyncStorage.setItem('postCallCompletedCount', String(nextCount));
+
+      const freq = Math.max(1, Number(mp.callFrequency) || 1);
+      if (nextCount % freq !== 0) return;
+
+      const cooldownMs = Math.max(0, Number(mp.cooldownMinutes) || 0) * 60 * 1000;
+      if (cooldownMs > 0) {
+        const lastShownStr = await AsyncStorage.getItem('lastMarketingPopupAt');
+        const lastShown = lastShownStr ? parseInt(lastShownStr, 10) : 0;
+        if (lastShown && Date.now() - lastShown < cooldownMs) return;
+      }
+
+      await AsyncStorage.setItem('lastMarketingPopupAt', String(Date.now()));
+      showCoinsOfferRef.current = true;
+      setShowCoinsOffer(true);
+    } catch (e) {
+      console.log('[Home] Post-call marketing popup check error:', e?.message);
+    }
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
-      loadRealData();
-    }, [loadRealData])
+      let cancelled = false;
+      isScreenFocusedRef.current = true;
+      (async () => {
+        await loadRealData();
+        if (cancelled) return;
+        await checkPostCallMarketingPopup();
+        if (!cancelled) {
+          maybeTriggerEmptyWalletSim();
+        }
+      })();
+      return () => {
+        cancelled = true;
+        isScreenFocusedRef.current = false;
+        if (simTimerRef.current) {
+          clearTimeout(simTimerRef.current);
+          simTimerRef.current = null;
+        }
+      };
+    }, [loadRealData, checkPostCallMarketingPopup, maybeTriggerEmptyWalletSim])
   );
 
   const onRefresh = useCallback(async () => {
@@ -736,9 +1021,29 @@ export default function HomeScreen() {
         const pendingWelcome = await AsyncStorage.getItem('pendingWelcomePopup');
         if (pendingWelcome === 'true') return;
 
-        const hasSeenCoins = await AsyncStorage.getItem('hasSeenCoinsPopup');
+        let uid = 'default';
+        try {
+          const userStr = await AsyncStorage.getItem('user');
+          if (userStr) {
+            const u = JSON.parse(userStr);
+            uid = u?._id || u?.id || 'default';
+          }
+        } catch (e) {}
+
+        const hasSeenCoins =
+          (await AsyncStorage.getItem(`hasSeenCoinsPopup_${uid}`)) ||
+          (await AsyncStorage.getItem('hasSeenCoinsPopup'));
         const showLoginOffers = await AsyncStorage.getItem('showLoginOffers');
-        
+
+        if (!promoConfigRef.current) {
+          try {
+            const promoRes = await walletAPI.getPromoConfig();
+            if (promoRes?.data) {
+              promoConfigRef.current = promoRes.data;
+            }
+          } catch (promoErr) {}
+        }
+
         // Always use the live balance from the server so the offer popup is
         // never shown to a user who already has coins in their wallet.
         let balance = balanceRef.current;
@@ -747,18 +1052,26 @@ export default function HomeScreen() {
           if (balRes?.data?.coins !== undefined) {
             balance = balRes.data.coins || 0;
             balanceRef.current = balance;
+            hasLoadedBalanceRef.current = true;
           }
         } catch (e) {}
 
+        const mp = promoConfigRef.current?.marketingPopup;
+        const canShowLoginOffer = !mp || (mp.enabled !== false && mp.showOnLogin !== false);
+
         if (showLoginOffers === 'true') {
-          // On every login the coin offer popup appears only for users
-          // whose wallet balance is 0.
-          if (balance === 0) {
-            setShowCenteredOffer(true);
-          }
           await AsyncStorage.removeItem('showLoginOffers');
+          // On every login the single bottom offer popup appears only for users
+          // whose wallet balance is 0 (when enabled by Admin).
+          if (balance === 0 && canShowLoginOffer) {
+            showCoinsOfferRef.current = true;
+            setShowCoinsOffer(true);
+          } else if (balance === 0) {
+            maybeTriggerEmptyWalletSim();
+          }
         } else {
-          if (!hasSeenCoins && isFirstPurchaseEligible && balance === 0) {
+          if (!hasSeenCoins && isFirstPurchaseEligible && balance === 0 && canShowLoginOffer) {
+            showCoinsOfferRef.current = true;
             setShowCoinsOffer(true);
           }
         }
@@ -770,24 +1083,40 @@ export default function HomeScreen() {
     if (isFirstPurchaseEligible !== null) {
       checkFirstSignup();
     }
-  }, [isFirstPurchaseEligible]);
+  }, [isFirstPurchaseEligible, maybeTriggerEmptyWalletSim]);
 
   // The coin offer pops up right after the user taps "I Agree" on the welcome
-  // popup (only for users whose wallet is at 0 coins).
+  // popup (only for users whose wallet is at 0 coins and login offer is enabled).
   const maybeShowCoinsAfterWelcome = useCallback(async () => {
-    await AsyncStorage.removeItem('welcomeCoinsOfferPending');
+    await AsyncStorage.multiRemove(['welcomeCoinsOfferPending', 'showLoginOffers']).catch(() => {});
+    if (!promoConfigRef.current) {
+      try {
+        const promoRes = await walletAPI.getPromoConfig();
+        if (promoRes?.data) {
+          promoConfigRef.current = promoRes.data;
+        }
+      } catch (promoErr) {}
+    }
     let balance = balanceRef.current;
     try {
       const balRes = await walletAPI.getBalance();
       if (balRes?.data?.coins !== undefined) {
         balance = balRes.data.coins || 0;
         balanceRef.current = balance;
+        hasLoadedBalanceRef.current = true;
       }
     } catch (e) {}
-    if (balance === 0) {
+    const mp = promoConfigRef.current?.marketingPopup;
+    const canShowLoginOffer = !mp || (mp.enabled !== false && mp.showOnLogin !== false);
+    if (balance === 0 && canShowLoginOffer) {
+      showCoinsOfferRef.current = true;
       setShowCoinsOffer(true);
+    } else if (balance === 0) {
+      maybeTriggerEmptyWalletSim();
+    } else {
+      await AsyncStorage.removeItem('pendingEmptyWalletSimOnLogin').catch(() => {});
     }
-  }, []);
+  }, [maybeTriggerEmptyWalletSim]);
 
   // Live trigger: the root layout fires this the moment the user agrees.
   useEffect(() => {
@@ -836,33 +1165,55 @@ export default function HomeScreen() {
     };
   }, [loadRealData]);
 
-  const handleCenteredOfferClose = async () => {
-    setShowCenteredOffer(false);
-    // Show the second popup after the first one is closed — only for 0-coin users
-    if (balanceRef.current === 0) {
-      setTimeout(() => setShowCoinsOffer(true), 400);
-    }
-  };
-
-  const handleCenteredOfferAddCoins = async () => {
-    setShowCenteredOffer(false);
-    await AsyncStorage.setItem('hasSeenCoinsPopup', 'true');
-    router.push('/balance');
-  };
-
   const handleCoinsClose = async () => {
+    showCoinsOfferRef.current = false;
     setShowCoinsOffer(false);
+    await AsyncStorage.multiRemove(['showLoginOffers', 'welcomeCoinsOfferPending']).catch(() => {});
+    try {
+      const userStr = await AsyncStorage.getItem('user');
+      const u = userStr ? JSON.parse(userStr) : null;
+      const uid = u?._id || u?.id;
+      if (uid) {
+        await AsyncStorage.setItem(`hasSeenCoinsPopup_${uid}`, 'true');
+      }
+    } catch (e) {}
     await AsyncStorage.setItem('hasSeenCoinsPopup', 'true');
+    maybeTriggerEmptyWalletSim();
   };
 
   const handleAddCoins = async () => {
+    showCoinsOfferRef.current = false;
     setShowCoinsOffer(false);
+    await AsyncStorage.multiRemove(['showLoginOffers', 'welcomeCoinsOfferPending']).catch(() => {});
+    try {
+      const userStr = await AsyncStorage.getItem('user');
+      const u = userStr ? JSON.parse(userStr) : null;
+      const uid = u?._id || u?.id;
+      if (uid) {
+        await AsyncStorage.setItem(`hasSeenCoinsPopup_${uid}`, 'true');
+      }
+    } catch (e) {}
     await AsyncStorage.setItem('hasSeenCoinsPopup', 'true');
-    router.push('/balance');
+    const offerProductId = topOffer?.googleProductId || 'mingo_coins_80_offer';
+    const offerCoins = Number(topOffer?.coins || 80);
+    startDirectPurchase({
+      productId: offerProductId,
+      coins: offerCoins,
+      offerToken: topOffer?.offerToken || null,
+      onSuccess: ({ newBalance }) => {
+        if (typeof newBalance === 'number') {
+          balanceRef.current = newBalance;
+          setCoinBalance(newBalance);
+        }
+      },
+    });
   };
 
   
   const [showInsufficientBalance, setShowInsufficientBalance] = useState(false);
+  useEffect(() => {
+    showInsufficientBalanceRef.current = showInsufficientBalance;
+  }, [showInsufficientBalance]);
   const handleCallPress = (listener, callType = 'audio') => {
     // Block video call if listener disabled video
     if (listener && callType === 'video' && listener.videoEnabled !== true) {
@@ -1120,7 +1471,7 @@ export default function HomeScreen() {
 
       {}
       {/* Fixed Bottom Find Me Button */}
-      {!(showCenteredOffer || showCoinsOffer) && (
+      {!showCoinsOffer && (
         <Animated.View
           style={[
             styles.findMeContainer,
@@ -1163,12 +1514,6 @@ export default function HomeScreen() {
       )}
 
       {}
-      <CenteredOfferPopup
-        visible={showCenteredOffer}
-        onClose={handleCenteredOfferClose}
-        onAddCoins={handleCenteredOfferAddCoins}
-        offerData={topOffer}
-      />
       <CoinsOfferPopup
         visible={showCoinsOffer}
         onClose={handleCoinsClose}
@@ -1198,6 +1543,20 @@ export default function HomeScreen() {
           setShowNotifications(false);
           fetchUnreadNotifications();
         }}
+      />
+      <PaymentStateOverlay
+        visible={paymentOverlay.visible}
+        state={paymentOverlay.state}
+        coins={paymentOverlay.coins}
+        newBalance={paymentOverlay.newBalance}
+        errorMessage={paymentOverlay.errorMessage}
+        onViewWallet={() => {
+          closeOverlay();
+          router.push('/balance');
+        }}
+        onBackToHome={closeOverlay}
+        onTryAgain={retryPurchase}
+        onClose={closeOverlay}
       />
     </View>
   );

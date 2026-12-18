@@ -8,12 +8,14 @@ import {
   IoPlay, IoPause, IoEllipsisVertical, IoDownload,
   IoDocumentText, IoCloudUploadOutline, IoFolderOpenOutline,
   IoCashOutline, IoArrowForward, IoEyeOutline, IoOpenOutline,
-  IoImageOutline,
+  IoImageOutline, IoCreateOutline,
 } from 'react-icons/io5'
 import { adminAPI } from '../../utils/api'
 import { decodeAmrUrlToWavBlobUrl } from '../../utils/audioDecoder'
 import ToastNotification from '../shared/ToastNotification'
 import BlockedListModal from './BlockedListModal'
+import OtpOverrideCard from './OtpOverrideCard'
+import BalanceEditModal from './BalanceEditModal'
 
 const PAYOUT_STATUS = {
   pending: { label: 'Pending', color: '#F59E0B', bg: 'rgba(245,158,11,0.12)' },
@@ -35,9 +37,7 @@ const STATUS_MAP = {
 }
 
 const DOC_BADGE_MAP = {
-  aadhar: { label: 'Aadhar Card', color: '#60A5FA', bg: 'rgba(96,165,250,0.14)' },
   pan: { label: 'PAN Card', color: '#A78BFA', bg: 'rgba(167,139,250,0.14)' },
-  voter: { label: 'Voter Card', color: '#34D399', bg: 'rgba(52,211,153,0.14)' },
   other: { label: 'Document', color: '#9CA3AF', bg: 'rgba(156,163,175,0.12)' },
 }
 
@@ -132,6 +132,7 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
   const [payouts, setPayouts] = useState([])
   const [payoutsSummary, setPayoutsSummary] = useState({ count: 0, totalPaid: 0, pending: 0, pendingAmount: 0 })
   const [payoutsLoading, setPayoutsLoading] = useState(false)
+  const [balanceModal, setBalanceModal] = useState({ visible: false, type: 'earnings' })
 
   const revokeDecodedAudio = () => {
     if (objectUrlRef.current) {
@@ -170,6 +171,7 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
       setAudioSrc(listener.introAudioUrl || '')
       setPlaybackRate(1)
       setMenuOpen(false)
+      setBalanceModal({ visible: false, type: 'earnings' })
       loadPayouts(listener)
       loadDocumentsFor(listener)
     }
@@ -345,11 +347,10 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
   }
 
   const handleApprove = () => {
-    const hasAadhar = documents.some(d => d.docType === 'aadhar')
     const hasPan = documents.some(d => d.docType === 'pan')
-    const kycNote = hasAadhar && hasPan
-      ? 'Aadhar Card and PAN Card are attached for verification.'
-      : 'Warning: Aadhar Card and/or PAN Card have not been uploaded.'
+    const kycNote = hasPan
+      ? 'PAN Card is attached for verification.'
+      : 'Warning: PAN Card has not been uploaded.'
     setConfirmAction({
       type: 'approve',
       title: 'Approve Listener',
@@ -683,7 +684,7 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
             {[
               { label: 'Rating', value: l.avgRating != null ? `${l.avgRating.toFixed(1)} ⭐` : '—' },
               { label: 'Sessions', value: l.totalSessions ?? l.sessionCount ?? 0 },
-              { label: 'Earnings', value: l.totalEarnings != null ? `₹${l.totalEarnings.toLocaleString('en-IN')}` : '—' },
+              { label: 'Earnings', value: l.totalEarnings != null ? `₹${l.totalEarnings.toLocaleString('en-IN')}` : (l.earnings != null ? `₹${l.earnings.toLocaleString('en-IN')}` : '₹0'), editableEarnings: !l.isDeleted },
             ].map((s, i) => (
               <div key={i} className="listener-stat-card" style={{
                 flex: 1, textAlign: 'center', backgroundColor: 'var(--bg-tertiary)',
@@ -695,7 +696,23 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
                 }}>
                   {s.value}
                 </div>
-                <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>{s.label}</div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 2 }}>
+                  <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{s.label}</span>
+                  {s.editableEarnings && (
+                    <button
+                      type="button"
+                      onClick={() => setBalanceModal({ visible: true, type: 'earnings' })}
+                      style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 2,
+                        background: 'rgba(139, 92, 246, 0.16)', border: 'none',
+                        borderRadius: 6, padding: '1px 5px',
+                        color: '#C084FC', fontSize: 9.5, fontWeight: 700, cursor: 'pointer',
+                      }}
+                    >
+                      <IoCreateOutline size={10} /> Edit
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -725,9 +742,26 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
                       <Icon size={16} color="var(--text-muted)" />
                       <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{item.label}</span>
                     </div>
-                    <span style={{
-                      fontSize: 13, color: 'var(--text-secondary)', fontWeight: 700, textAlign: 'right',
-                    }}>{item.value}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{
+                        fontSize: 13, color: 'var(--text-secondary)', fontWeight: 700, textAlign: 'right',
+                      }}>{item.value}</span>
+                      {item.label === 'Coins' && !l.isDeleted && (
+                        <button
+                          type="button"
+                          onClick={() => setBalanceModal({ visible: true, type: 'coins' })}
+                          style={{
+                            display: 'inline-flex', alignItems: 'center', gap: 4,
+                            background: 'rgba(139, 92, 246, 0.15)',
+                            border: '1px solid rgba(139, 92, 246, 0.3)',
+                            borderRadius: 8, padding: '2px 8px',
+                            color: '#C084FC', fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                          }}
+                        >
+                          <IoCreateOutline size={12} /> Edit
+                        </button>
+                      )}
+                    </div>
                   </div>
                   {i < arr.length - 1 && <div style={{ height: 1, backgroundColor: 'var(--border)', margin: '0 16px' }} />}
                 </div>
@@ -896,6 +930,29 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
             </div>
           )}
 
+          {!l.isDeleted && (
+            <div style={{ width: '100%', marginBottom: 16 }}>
+              <OtpOverrideCard
+                mode="edit"
+                accountId={l.userId || l._id || l.id}
+                initialEnabled={Boolean(l.otpOverrideEnabled)}
+                initialOtpCode={l.adminOtpCode || ''}
+                onSaved={(updated, msg) => {
+                  setLocalListener(prev => prev ? {
+                    ...prev,
+                    otpOverrideEnabled: updated.otpOverrideEnabled,
+                    adminOtpCode: updated.adminOtpCode,
+                  } : prev)
+                  if (onRefresh) onRefresh()
+                  setToast({ visible: true, message: msg || 'OTP overwrite settings updated', type: 'success' })
+                }}
+                onError={(errMsg) => {
+                  setToast({ visible: true, message: errMsg || 'Failed to update OTP overwrite', type: 'error' })
+                }}
+              />
+            </div>
+          )}
+
           {/* Documents & Verification */}
           <div style={{ width: '100%', marginBottom: 16 }}>
             <div style={{
@@ -927,9 +984,7 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
             {/* KYC Checklist Pills */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
               {[
-                { key: 'aadhar', label: 'Aadhar Card', required: true },
                 { key: 'pan', label: 'PAN Card', required: true },
-                { key: 'voter', label: 'Voter Card', required: false },
               ].map((item) => {
                 const present = documents.some(d => d.docType === item.key)
                 const color = present ? '#34D399' : item.required ? '#F59E0B' : '#9CA3AF'
@@ -1256,6 +1311,17 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
                 }}>
                 <IoBan size={18} />
                 View Blocked List
+              </button>
+
+              <button onClick={() => setBalanceModal({ visible: true, type: 'earnings' })}
+                style={{
+                  width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                  padding: '13px 0', borderRadius: 16, border: '1px solid rgba(52, 211, 153, 0.28)',
+                  cursor: 'pointer', marginTop: 8,
+                  backgroundColor: 'rgba(52, 211, 153, 0.12)', color: '#34D399', fontSize: 14, fontWeight: 700,
+                }}>
+                <IoWalletOutline size={18} />
+                Edit Balance (Earnings / Coins)
               </button>
 
               {/* Status-specific & Toggle actions */}
@@ -1713,7 +1779,7 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
               <textarea
                 value={rejectReason}
                 onChange={e => setRejectReason(e.target.value)}
-                placeholder="Optional rejection reason (e.g., blurry Aadhar/PAN card)"
+                placeholder="Optional rejection reason (e.g., blurry PAN card)"
                 rows={3}
                 style={{
                   width: '100%', backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border)',
@@ -1762,6 +1828,32 @@ export default function ListenerDetailModal({ visible, listener, onClose, onBan,
         userId={l.userId || l._id || l.id}
         userName={l.displayName || l.name}
         onClose={() => setShowBlockedModal(false)}
+      />
+
+      <BalanceEditModal
+        visible={balanceModal.visible}
+        account={{
+          id: l.userId || l._id || l.id,
+          name: l.displayName || l.name,
+          phone: l.phone,
+          role: 'LISTENER',
+          isListener: true,
+          coins: l.coins || 0,
+          totalEarnings: l.totalEarnings ?? l.earnings ?? 0,
+          earnings: l.totalEarnings ?? l.earnings ?? 0,
+        }}
+        initialBalanceType={balanceModal.type}
+        onClose={() => setBalanceModal(prev => ({ ...prev, visible: false }))}
+        onSuccess={(updated, msg) => {
+          setLocalListener(prev => prev ? {
+            ...prev,
+            coins: typeof updated?.coins === 'number' ? updated.coins : prev.coins,
+            totalEarnings: typeof updated?.earnings === 'number' ? updated.earnings : prev.totalEarnings,
+            earnings: typeof updated?.earnings === 'number' ? updated.earnings : prev.earnings,
+          } : prev)
+          if (onRefresh) onRefresh()
+          setToast({ visible: true, message: msg || 'Balance updated successfully', type: 'success' })
+        }}
       />
     </>
   )

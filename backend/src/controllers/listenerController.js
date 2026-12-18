@@ -252,8 +252,9 @@ class ListenerController {
   static async getPublicProfile(req, res, next) {
     try {
       const listener = await Listener.findByUserId(req.params.id);
-      if (!listener) {
-        throw new AppError('Listener not found', 404);
+      if (!listener || !listener.userId || listener.userId.isDeleted) {
+        const sampleProfile = await ListenerService.getProfile(req.params.id);
+        return ApiResponse.success(res, sampleProfile, 'Public profile retrieved');
       }
 
       const isUserListenerRole = listener.userId?.role === 'LISTENER';
@@ -379,17 +380,23 @@ class ListenerController {
 
       const credits = await Transaction.find({
         userId,
-        type: { $in: ['call_credit', 'gift_receive'] },
         status: 'completed',
+        $or: [
+          { type: { $in: ['call_credit', 'gift_receive'] } },
+          { type: 'admin_adjustment', 'metadata.balanceType': 'earnings' },
+        ],
       }).select('type amount metadata description createdAt').lean();
 
       let ledgerTotal = 0;
       let giftEarnings = 0;
+      let adminAdjustmentTotal = 0;
       const bySession = {}; // sessionId -> { amount }
       for (const t of credits) {
         const amt = t.amount || 0;
         if (t.type === 'gift_receive') {
           giftEarnings += amt;
+        } else if (t.type === 'admin_adjustment') {
+          adminAdjustmentTotal += amt;
         } else {
           ledgerTotal += amt;
           const sid = t.metadata?.sessionId ? t.metadata.sessionId.toString() : `txn_${t._id}`;
@@ -407,7 +414,7 @@ class ListenerController {
       for (const s of sessions) typeOf[s._id.toString()] = s.callType;
 
       const counts = { audio: 0, video: 0, chat: 0, other: 0 };
-      const breakdown = { audio: 0, video: 0, chat: 0, gifts: giftEarnings, other: 0 };
+      const breakdown = { audio: 0, video: 0, chat: 0, gifts: giftEarnings, other: adminAdjustmentTotal };
       for (const [sid, info] of Object.entries(bySession)) {
         const t = typeOf[sid];
         if (t === 'audio' || t === 'video' || t === 'chat') {
@@ -420,7 +427,7 @@ class ListenerController {
       }
 
       const round2 = (n) => Math.round(n * 100) / 100;
-      const totalEarnings = round2(ledgerTotal + giftEarnings);
+      const totalEarnings = Math.max(0, round2(ledgerTotal + giftEarnings + adminAdjustmentTotal));
 
       const Listener = require('../models/listenerModel');
       const listener = await Listener.findOne({ userId });

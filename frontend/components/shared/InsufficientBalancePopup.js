@@ -12,6 +12,9 @@ export default function InsufficientBalancePopup({
   title = 'Insufficient Balance',
   subtitle,
   buttonLabel = 'Buy Coins',
+  offerCoins = null,
+  offerOriginalPrice = null,
+  offerPrice = null,
 }) {
   const slideAnim = useRef(new Animated.Value(500)).current;
   const overlayAnim = useRef(new Animated.Value(0)).current;
@@ -88,6 +91,30 @@ export default function InsufficientBalancePopup({
             {subtitle || "You currently don't have enough balance.\nTo make a call or chat, kindly recharge first and then enjoy."}
           </Text>
 
+          {offerPrice != null && (
+            <View style={styles.offerDealCard}>
+              {offerCoins != null && (
+                <View style={styles.offerCoinsPill}>
+                  <Image source={require('../../images/coin_icon.png')} style={styles.offerCoinIcon} resizeMode="contain" />
+                  <Text style={styles.offerCoinsText}>{offerCoins} Coins</Text>
+                </View>
+              )}
+              <View style={styles.offerPriceRow}>
+                {offerOriginalPrice != null && Number(offerOriginalPrice) > Number(offerPrice) && (
+                  <Text style={styles.offerOldPrice}>₹{offerOriginalPrice}</Text>
+                )}
+                <Text style={styles.offerNewPrice}>₹{offerPrice}</Text>
+                {offerOriginalPrice != null && Number(offerOriginalPrice) > Number(offerPrice) && (
+                  <View style={styles.offerSaveBadge}>
+                    <Text style={styles.offerSaveText}>
+                      Save ₹{Number(offerOriginalPrice) - Number(offerPrice)}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          )}
+
           <TouchableOpacity style={styles.buyBtn} activeOpacity={0.85} onPress={onBuyCoins}>
             <LinearGradient
               colors={['#DC2626', '#991B1B', '#7F1D1D']}
@@ -147,8 +174,55 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: wp(3.5), color: '#9CA3AF', textAlign: 'center',
-    lineHeight: wp(5.5), marginBottom: hp(3),
+    lineHeight: wp(5.5), marginBottom: hp(2.2),
   },
+  offerDealCard: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: wp(4.5),
+    paddingVertical: hp(1.5),
+    marginBottom: hp(2.4),
+    borderRadius: wp(4.5),
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.35)',
+  },
+  offerCoinsPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: wp(1.8),
+    paddingHorizontal: wp(3),
+    paddingVertical: hp(0.6),
+    borderRadius: wp(4),
+    backgroundColor: 'rgba(245, 158, 11, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.32)',
+  },
+  offerCoinIcon: { width: wp(4.5), height: wp(4.5) },
+  offerCoinsText: { fontSize: wp(3.6), fontWeight: '800', color: '#FBBF24' },
+  offerPriceRow: { flexDirection: 'row', alignItems: 'center', gap: wp(2) },
+  offerOldPrice: {
+    fontSize: wp(4.2),
+    fontWeight: '700',
+    color: '#9CA3AF',
+    textDecorationLine: 'line-through',
+  },
+  offerNewPrice: {
+    fontSize: wp(5.8),
+    fontWeight: '900',
+    color: '#4ADE80',
+  },
+  offerSaveBadge: {
+    paddingHorizontal: wp(2.2),
+    paddingVertical: hp(0.35),
+    borderRadius: wp(2.5),
+    backgroundColor: 'rgba(34, 197, 94, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(34, 197, 94, 0.32)',
+  },
+  offerSaveText: { fontSize: wp(2.8), fontWeight: '800', color: '#4ADE80' },
   buyBtn: {
     width: '100%', height: hp(6.5), borderRadius: wp(7.5),
     overflow: 'hidden',

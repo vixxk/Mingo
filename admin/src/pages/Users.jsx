@@ -2,10 +2,12 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   IoSearch, IoChevronBack, IoChevronForward, IoPeople,
-  IoCall, IoWallet
+  IoCall, IoWallet, IoPersonAddOutline, IoKeyOutline
 } from 'react-icons/io5'
 import { adminAPI } from '../utils/api'
+import { sortByLatest } from '../utils/sortByLatest'
 import UserDetailModal from '../components/admin/UserDetailModal'
+import CreateProfileModal from '../components/admin/CreateProfileModal'
 import { AdminPageSkeleton } from '../components/admin/Skeleton'
 import ToastNotification from '../components/shared/ToastNotification'
 import { DateRangeFilterBar } from '../components/admin/DateRangeFilter'
@@ -37,6 +39,7 @@ export default function Users() {
   const [searchInput, setSearchInput] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedUser, setSelectedUser] = useState(null)
+  const [showCreateModal, setShowCreateModal] = useState(false)
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const [totalUsers, setTotalUsers] = useState(0)
@@ -62,7 +65,7 @@ export default function Users() {
 
         const res = await adminAPI.getUsers(params)
         const data = res.data || res
-        setUsers(data.users || data || [])
+        setUsers(sortByLatest(data.users || data || [], ['createdAt', 'updatedAt']))
         setTotalPages(data.totalPages || 1)
         setTotalUsers(data.total || (data.users ? data.users.length : 0))
         if (data.counts) setCounts(data.counts)
@@ -158,35 +161,48 @@ export default function Users() {
   return (
     <div className="page-wrap" style={{ backgroundColor: 'var(--bg-primary)', padding: 'var(--page-padding)' }}>
       {/* Header */}
-      <div className="page-hdr-row" style={{ display: 'flex', alignItems: 'center', marginBottom: 24 }}>
-        <button
-          onClick={() => navigate(-1)}
-          className="back-btn"
-          style={{
-            width: 36, height: 36, borderRadius: 10,
-            backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            cursor: 'pointer', color: '#fff', marginRight: 12, flexShrink: 0,
-          }}
-        >
-          <IoChevronBack size={20} />
-        </button>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1 }}>
-          <div className="icon-box" style={{
-            width: 36, height: 36, borderRadius: 10,
-            background: 'var(--accent-gradient)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <IoPeople size={18} color="#fff" />
-          </div>
-          <h1 className="page-header-title" style={{ fontSize: 'var(--header-font-size)', fontWeight: 800, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.3px' }}>Users</h1>
-          <div className="page-header-count" style={{
-            padding: '2px 10px', borderRadius: 10,
-            backgroundColor: 'var(--accent-mid)',
-          }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent)' }}>{totalUsers}</span>
+      <div className="page-hdr-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 24 }}>
+        <div style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 200 }}>
+          <button
+            onClick={() => navigate(-1)}
+            className="back-btn"
+            style={{
+              width: 36, height: 36, borderRadius: 10,
+              backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              cursor: 'pointer', color: '#fff', marginRight: 12, flexShrink: 0,
+            }}
+          >
+            <IoChevronBack size={20} />
+          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1 }}>
+            <div className="icon-box" style={{
+              width: 36, height: 36, borderRadius: 10,
+              background: 'var(--accent-gradient)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>
+              <IoPeople size={18} color="#fff" />
+            </div>
+            <h1 className="page-header-title" style={{ fontSize: 'var(--header-font-size)', fontWeight: 800, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.3px' }}>Users</h1>
+            <div className="page-header-count" style={{
+              padding: '2px 10px', borderRadius: 10,
+              backgroundColor: 'var(--accent-mid)',
+            }}>
+              <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent)' }}>{totalUsers}</span>
+            </div>
           </div>
         </div>
+        <button
+          onClick={() => setShowCreateModal(true)}
+          style={{
+            display: 'inline-flex', alignItems: 'center', gap: 6,
+            padding: '9px 14px', borderRadius: 10, border: 'none',
+            background: 'var(--accent-gradient)', color: '#fff',
+            fontSize: 12, fontWeight: 800, cursor: 'pointer', flexShrink: 0,
+          }}
+        >
+          <IoPersonAddOutline size={15} /> Create User
+        </button>
       </div>
 
       {/* Date Period Filter */}
@@ -311,7 +327,7 @@ export default function Users() {
 
               {/* User Info */}
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <span className="list-item-name" style={{ fontSize: 15, fontWeight: 800, color: '#fff' }}>
                     {user.name || 'Unknown'}
                   </span>
@@ -320,6 +336,17 @@ export default function Users() {
                     backgroundColor: getStatusColor(user),
                     flexShrink: 0,
                   }} />
+                  {user.otpOverrideEnabled && (
+                    <span className="list-item-tag" style={{
+                      display: 'inline-flex', alignItems: 'center', gap: 4,
+                      fontSize: 10, fontWeight: 700, padding: '1px 7px',
+                      borderRadius: 10, color: '#C084FC',
+                      backgroundColor: 'rgba(139, 92, 246, 0.16)',
+                      border: '1px solid rgba(139, 92, 246, 0.3)',
+                    }}>
+                      <IoKeyOutline size={10} /> OTP: {user.adminOtpCode || 'Set'}
+                    </span>
+                  )}
                 </div>
                 <div className="list-item-detail" style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
                   {user.phone || 'No phone'}
@@ -410,6 +437,28 @@ export default function Users() {
         onClose={() => setSelectedUser(null)}
         onBan={handleBan}
         onDelete={handleDelete}
+        onOtpUpdated={(updated) => {
+          setSelectedUser(prev => prev ? { ...prev, ...updated } : prev)
+          setUsers(prev => prev.map(u => (u.id || u._id) === updated.userId ? { ...u, otpOverrideEnabled: updated.otpOverrideEnabled, adminOtpCode: updated.adminOtpCode } : u))
+          setRefreshKey(k => k + 1)
+        }}
+        onBalanceUpdated={(updated) => {
+          if (updated?.userId && typeof updated.coins === 'number') {
+            setSelectedUser(prev => prev ? { ...prev, coins: updated.coins } : prev)
+            setUsers(prev => prev.map(u => (u.id || u._id) === updated.userId ? { ...u, coins: updated.coins } : u))
+          }
+          setRefreshKey(k => k + 1)
+        }}
+      />
+
+      <CreateProfileModal
+        visible={showCreateModal}
+        defaultType="USER"
+        onClose={() => setShowCreateModal(false)}
+        onCreated={(data, msg) => {
+          setRefreshKey(k => k + 1)
+          setToast({ visible: true, message: msg || 'Profile created successfully', type: 'success' })
+        }}
       />
 
       {/* Toast */}

@@ -51,6 +51,7 @@ const sendNotificationToDevice = async (token, title, body, data = {}) => {
           data,
           sound: 'default',
           priority: 'high',
+          channelId: data?.type === 'incoming_call' ? 'calls' : data?.type === 'payout' ? 'payouts' : 'default',
         },
         {
           headers: {
@@ -88,7 +89,7 @@ const sendNotificationToDevice = async (token, title, body, data = {}) => {
           title,
           body,
           sound: data?.type === 'incoming_call' ? 'incoming_ringtone' : 'default',
-          channelId: data?.type === 'incoming_call' ? 'calls' : 'default',
+          channelId: data?.type === 'incoming_call' ? 'calls' : data?.type === 'payout' ? 'payouts' : 'default',
         },
       },
       apns: {
@@ -160,6 +161,7 @@ const sendNotificationToMultiple = async (tokens, title, body, data = {}) => {
         data: stringifiedData,
         sound: 'default',
         priority: 'high',
+        channelId: data?.type === 'incoming_call' ? 'calls' : data?.type === 'payout' ? 'payouts' : 'default',
       }));
 
     const sendChunk = async (chunk) => {
@@ -383,8 +385,21 @@ const sendNotificationToOneSignalByUserIds = async (userIds, title, body, data =
         timeout: 10000,
       }
     );
-    console.log(`[OneSignal] Notification sent to ${cleanIds.length} user(s):`, response.data?.id);
-    return { success: true, id: response.data?.id, sent: cleanIds.length };
+    const oneSignalId = response.data?.id || '';
+    const recipientCount = typeof response.data?.recipients === 'number'
+      ? response.data.recipients
+      : (oneSignalId ? cleanIds.length : 0);
+    const hasDeliveryErrors = Boolean(response.data?.errors) || !oneSignalId || recipientCount === 0;
+    console.log(`[OneSignal] Notification response for ${cleanIds.length} user(s):`, {
+      id: oneSignalId || null,
+      recipients: recipientCount,
+      errors: response.data?.errors || null,
+    });
+    return {
+      success: !hasDeliveryErrors,
+      id: oneSignalId,
+      sent: hasDeliveryErrors ? 0 : recipientCount,
+    };
   } catch (err) {
     console.error('[OneSignal] API error:', err.response?.data?.errors || err.message);
     return { success: false, error: err.message };

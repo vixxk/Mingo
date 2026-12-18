@@ -142,9 +142,7 @@ class UserController {
       } = req.body;
 
       const DOC_LABELS = {
-        aadhar: 'Aadhar Card',
         pan: 'PAN Card',
-        voter: 'Voter Card',
       };
 
       const normalizedDocs = [];
@@ -169,10 +167,9 @@ class UserController {
         }
       }
 
-      const hasAadhar = normalizedDocs.some((d) => d.docType === 'aadhar');
       const hasPan = normalizedDocs.some((d) => d.docType === 'pan');
-      if (!hasAadhar || !hasPan) {
-        throw new AppError('Aadhar Card and PAN Card documents are required', 400);
+      if (!hasPan) {
+        throw new AppError('PAN Card document is required', 400);
       }
 
       if (legalDisclaimerAccepted !== true) {

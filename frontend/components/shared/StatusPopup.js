@@ -17,6 +17,7 @@ const StatusPopup = ({
   confirmText = 'Continue',
   cancelText = 'Cancel',
   icon,
+  messageAlign = 'center',
 }) => {
   const scaleAnim = useRef(new Animated.Value(0.8)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -101,7 +102,13 @@ const StatusPopup = ({
             </View>
 
             <Text style={styles.title}>{title}</Text>
-            <Text style={styles.message}>{message}</Text>
+            <Text style={[
+              styles.message,
+              {
+                textAlign: messageAlign,
+                alignSelf: messageAlign === 'left' ? 'stretch' : 'auto',
+              },
+            ]}>{message}</Text>
 
             <View style={styles.actions}>
               {type === 'confirm' ? (

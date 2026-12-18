@@ -1,9 +1,11 @@
-import { View, Text, StyleSheet, TouchableOpacity, Animated, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Animated } from 'react-native';
 import { useRef, useEffect, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ms, s, vs, wp, hp, SCREEN_WIDTH, SCREEN_HEIGHT } from '../../utils/responsive';
 import AnimatedSparkles from './AnimatedSparkles';
+import LimitedOfferVisual, { buildOfferViewModel } from './LimitedOfferVisual';
 
 const formatTime = (totalSeconds) => {
   const h = Math.floor(totalSeconds / 3600);
@@ -13,6 +15,7 @@ const formatTime = (totalSeconds) => {
 };
 
 export default function CoinsOfferPopup({ visible, onClose, onAddCoins, timeLeft: timeLeftProp, offerData }) {
+  const insets = useSafeAreaInsets();
   const slideAnim = useRef(new Animated.Value(500)).current;
   const overlayAnim = useRef(new Animated.Value(0)).current;
   const [internalTimeLeft, setInternalTimeLeft] = useState(timeLeftProp || 0);
@@ -25,6 +28,8 @@ export default function CoinsOfferPopup({ visible, onClose, onAddCoins, timeLeft
 
   useEffect(() => {
     if (visible) {
+      slideAnim.setValue(500);
+      overlayAnim.setValue(0);
       Animated.parallel([
         Animated.timing(overlayAnim, { toValue: 1, duration: 300, useNativeDriver: true }),
         Animated.spring(slideAnim, { toValue: 0, friction: 8, tension: 40, useNativeDriver: true }),
@@ -39,15 +44,10 @@ export default function CoinsOfferPopup({ visible, onClose, onAddCoins, timeLeft
 
   if (!visible) return null;
 
-  const defaultOffer = { title: 'Starter Offer', coins: 80, originalPrice: 62, newPrice: 62 };
-  const offer = offerData || defaultOffer;
-
-  const titleText = offer.title 
-    ? (offer.title.toLowerCase().includes('off') || offer.title.toLowerCase().includes('offer') ? offer.title : `Flat ${offer.title}`)
-    : 'Special Offer';
+  const { offer, subtitleText, titleText, ctaText } = buildOfferViewModel(offerData);
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    <View style={[StyleSheet.absoluteFill, { zIndex: 1000 }]} pointerEvents="box-none">
       <Animated.View style={[styles.overlay, { opacity: overlayAnim }]}>
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
       </Animated.View>
@@ -55,25 +55,20 @@ export default function CoinsOfferPopup({ visible, onClose, onAddCoins, timeLeft
         <LinearGradient
           colors={['#000', '#052E16', '#14532D']}
           locations={[0, 0.55, 1]}
-          style={styles.popup}
+          style={[styles.popup, { paddingBottom: Math.max(insets.bottom + hp(2.5), hp(4)) }]}
         >
           <AnimatedSparkles color="#34D399" size={18} />
           <View style={styles.handleBar} />
           <TouchableOpacity style={styles.closeBtn} activeOpacity={0.7} onPress={onClose}>
             <Ionicons name="close" size={wp(5)} color="#fff" />
           </TouchableOpacity>
-          <Text style={styles.offerSubtitle}>Limited Time Offer</Text>
+          <Text style={styles.offerSubtitle}>{subtitleText}</Text>
           <Text style={styles.offerTitle}>{titleText}</Text>
 
           <View style={styles.coinsImageWrap}>
-            <Image
-              source={
-                offer.iconUrl 
-                  ? { uri: offer.iconUrl }
-                  : require('../../images/coins image for popup.png')
-              }
-              style={styles.coinsImage}
-              resizeMode="contain"
+            <LimitedOfferVisual
+              iconType={offer.iconType}
+              customImageUrl={offer.customImageUrl}
             />
           </View>
 
@@ -84,7 +79,7 @@ export default function CoinsOfferPopup({ visible, onClose, onAddCoins, timeLeft
             {offer.originalPrice !== offer.newPrice && (
               <Text style={styles.priceOld}>₹{offer.originalPrice}</Text>
             )}
-            <Text style={styles.priceNew}> ₹{offer.newPrice}</Text>
+            <Text style={styles.priceNew}> {offer.displayPrice || `₹${offer.newPrice}`}</Text>
           </View>
 
           <TouchableOpacity activeOpacity={0.8} onPress={onAddCoins} style={styles.addBtnGlow}>
@@ -95,7 +90,7 @@ export default function CoinsOfferPopup({ visible, onClose, onAddCoins, timeLeft
                 end={{ x: 1, y: 0.5 }}
                 style={styles.addBtn}
               >
-                <Text style={styles.addBtnText}>Add {offer.coins} Coins</Text>
+                <Text style={styles.addBtnText}>{ctaText}</Text>
               </LinearGradient>
             </View>
           </TouchableOpacity>

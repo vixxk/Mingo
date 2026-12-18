@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { hp, wp, ms, vs } from '../../utils/responsive';
 import { useRef, useEffect, useState, useCallback } from 'react';
 import { Platform } from 'react-native';
@@ -17,7 +17,7 @@ import { BRAND } from '../../utils/brand';
 const CDN_URL = process.env.EXPO_PUBLIC_CDN_URL || 'https://starpix-media-production.s3.ap-south-1.amazonaws.com';
 
 const DEFAULT_PACKAGES = [
-  { id: '1',  googleProductId: 'mingo_coins_80',    coins: 80,    originalPrice: 62,    price: 62,    discount: 0,  tag: 'Starter Offer', subTag: '',               iconUrl: `${CDN_URL}/coin_packages/v3/pack_80.png` },
+  { id: '1',  googleProductId: 'mingo_coins_80',    offerGoogleProductId: 'mingo_coins_80_offer', coins: 80,    originalPrice: 62,    price: 62,    discount: 0,  tag: 'Starter Offer', subTag: '',               iconUrl: `${CDN_URL}/coin_packages/v3/pack_80.png` },
   { id: '2',  googleProductId: 'mingo_coins_300',   coins: 300,   originalPrice: 149,   price: 149,   discount: 0,  tag: '',              subTag: '',               iconUrl: `${CDN_URL}/coin_packages/v3/pack_300.png` },
   { id: '3',  googleProductId: 'mingo_coins_450',   coins: 450,   originalPrice: 251,   price: 251,   discount: 0,  tag: 'Most Popular',  subTag: '',               iconUrl: `${CDN_URL}/coin_packages/v3/pack_450.png` },
   { id: '4',  googleProductId: 'mingo_coins_1100',  coins: 1100,  originalPrice: 550,   price: 550,   discount: 0,  tag: 'Hot',           subTag: '',               iconUrl: `${CDN_URL}/coin_packages/v3/pack_1100.png` },
@@ -168,6 +168,7 @@ const CoinCard = ({ item, isSelected, onSelect, onDoubleTap, isPurchasing }) => 
 export default function BalanceScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const params = useLocalSearchParams();
   const [packages, setPackages] = useState(DEFAULT_PACKAGES);
   const [selectedPackage, setSelectedPackage] = useState(DEFAULT_PACKAGES[0]);
   const [balance, setBalance] = useState(0);
@@ -298,9 +299,40 @@ export default function BalanceScreen() {
             setObfuscatedAccountId(pkgRes.data.obfuscatedAccountId);
           }
 
-          let loadedPackages = (pkgRes?.data?.packages && pkgRes.data.packages.length > 0)
+          let loadedPackages = ((pkgRes?.data?.packages && pkgRes.data.packages.length > 0)
             ? pkgRes.data.packages
-            : DEFAULT_PACKAGES;
+            : DEFAULT_PACKAGES
+          ).filter((p) => !p.isPopupOnly && String(p.id) !== '14' && p.googleProductId !== 'mingo_coins_75');
+
+          const targetPkgId = params?.packageId ? String(params.packageId) : null;
+          const requestedOfferSku = params?.fromOffer === 'true' && params?.productId
+            ? String(params.productId)
+            : null;
+          const applyStarterFallback = !pkgRes?.data?.packages?.length && !!balRes?.data?.isFirstPurchaseEligible;
+          if (requestedOfferSku || applyStarterFallback) {
+            loadedPackages = loadedPackages.map((p) => {
+              const isStarter = String(p.id) === '1' || (p.tag && p.tag.toLowerCase() === 'starter offer');
+              const matchesId = targetPkgId
+                ? String(p.id || p._id) === targetPkgId
+                : isStarter;
+              if (requestedOfferSku && matchesId) {
+                return {
+                  ...p,
+                  baseGoogleProductId: p.baseGoogleProductId || p.googleProductId || `mingo_coins_${p.coins}`,
+                  offerGoogleProductId: requestedOfferSku,
+                  googleProductId: requestedOfferSku,
+                };
+              }
+              if (applyStarterFallback && isStarter && p.offerGoogleProductId) {
+                return {
+                  ...p,
+                  baseGoogleProductId: p.googleProductId,
+                  googleProductId: p.offerGoogleProductId,
+                };
+              }
+              return p;
+            });
+          }
 
           // Fetch live localized prices & active product availability from Google Play
           if (Platform.OS === 'android' && iapService.isSupportedRuntime()) {
@@ -331,6 +363,14 @@ export default function BalanceScreen() {
 
           setPackages(loadedPackages);
           setSelectedPackage((prev) => {
+            const targetProductId = params?.productId ? String(params.productId) : null;
+            if (targetPkgId || targetProductId) {
+              const routeMatch = loadedPackages.find((p) =>
+                (targetPkgId && String(p.id || p._id) === targetPkgId) ||
+                (targetProductId && p.googleProductId === targetProductId)
+              );
+              if (routeMatch) return routeMatch;
+            }
             const found = loadedPackages.find(p => (p.id || p._id) === (prev?.id || prev?._id));
             return found || loadedPackages[0];
           });
@@ -351,7 +391,7 @@ export default function BalanceScreen() {
       return () => {
         socketService.off('wallet_balance_updated', handleBalanceUpdate);
       };
-    }, [])
+    }, [params?.packageId, params?.productId, params?.fromOffer, params?.fromPromo])
   );
 
   const headerAnim = useRef(new Animated.Value(0)).current;

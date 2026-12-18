@@ -10,7 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ms, s, vs, SCREEN_WIDTH, SCREEN_HEIGHT } from '../utils/responsive';
 
 import { Notifications } from '../utils/notifications';
-import { authAPI } from '../utils/api';
+import { authAPI, clearLocalAuthSession } from '../utils/api';
 import { BRAND } from '../utils/brand';
 
 export default function SplashScreenPage() {
@@ -162,9 +162,7 @@ export default function SplashScreenPage() {
         try {
           const meRes = await authAPI.me();
           if (meRes?.data?.isBanned) {
-            await AsyncStorage.removeItem('token');
-            await AsyncStorage.removeItem('userToken');
-            await AsyncStorage.removeItem('user');
+            await clearLocalAuthSession();
             router.replace('/banned');
             return;
           }
@@ -192,10 +190,13 @@ export default function SplashScreenPage() {
           }
         } catch (authErr) {
           console.log('Error verifying user during splash check:', authErr);
+          if (authErr.status === 401) {
+            await clearLocalAuthSession();
+            router.replace('/(auth)/login');
+            return;
+          }
           if (authErr.status === 403) {
-            await AsyncStorage.removeItem('token');
-            await AsyncStorage.removeItem('userToken');
-            await AsyncStorage.removeItem('user');
+            await clearLocalAuthSession();
             router.replace('/banned');
             return;
           }

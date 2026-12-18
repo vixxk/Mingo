@@ -5,6 +5,7 @@ const { authenticate } = require('../middlewares/auth');
 
 router.get('/balance', authenticate, WalletController.getBalance);
 router.get('/check-balance', authenticate, WalletController.checkBalance);
+router.get('/promo-config', authenticate, WalletController.getPromoConfig);
 router.get('/packages', authenticate, WalletController.getPackages);
 router.post('/purchase', authenticate, WalletController.purchaseCoins);
 router.post('/google-play/verify', authenticate, WalletController.purchaseCoins);

@@ -5,6 +5,7 @@ import {
   IoTimeOutline, IoChevronDown,
 } from 'react-icons/io5'
 import { adminAPI } from '../utils/api'
+import { sortByLatest } from '../utils/sortByLatest'
 import { Skeleton } from '../components/admin/Skeleton'
 
 const TYPE_COLORS = {
@@ -94,9 +95,9 @@ export default function Activities() {
       const page = Math.floor(currentOffset / LIMIT) + 1
       const res = await adminAPI.getActivities(LIMIT, page)
       const data = res.data || res
-      const items = data.activities || []
+      const items = sortByLatest(data.activities || [], ['createdAt', 'updatedAt'])
       if (isLoadMore) {
-        setActivities(prev => [...prev, ...items])
+        setActivities(prev => sortByLatest([...prev, ...items], ['createdAt', 'updatedAt']))
       } else {
         setActivities(items)
       }

@@ -9,7 +9,7 @@ const transactionSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ['purchase', 'call_debit', 'call_credit', 'signup_bonus', 'refund', 'refund_adjustment', 'gift_send', 'gift_receive', 'DEBIT', 'CREDIT', 'debit', 'credit'],
+      enum: ['purchase', 'call_debit', 'call_credit', 'signup_bonus', 'refund', 'refund_adjustment', 'gift_send', 'gift_receive', 'admin_adjustment', 'DEBIT', 'CREDIT', 'debit', 'credit'],
       required: true,
     },
     amount: {

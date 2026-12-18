@@ -25,7 +25,8 @@ import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ms, s, vs, hp, wp, SCREEN_HEIGHT, SCREEN_WIDTH, isSmallPhone } from '../../utils/responsive';
-import { authAPI } from '../../utils/api';
+import { authAPI, clearLocalAuthSession } from '../../utils/api';
+import { socketService } from '../../utils/socket';
 import { BRAND } from '../../utils/brand';
 
 export default function SignupScreen() {
@@ -401,11 +402,18 @@ export default function SignupScreen() {
       });
       
       
+      await clearLocalAuthSession({ preserveOnboardingPrefs: true });
+      await AsyncStorage.setItem('token', result.data.token);
       await AsyncStorage.setItem('userToken', result.data.token);
       await AsyncStorage.setItem('user', JSON.stringify(result.data.user));
+      await AsyncStorage.setItem('userGender', gender);
+      await AsyncStorage.setItem('userLanguage', language);
+      await AsyncStorage.setItem('userAvatarIndex', String(parseInt(avatarIndex, 10) || 0));
       await AsyncStorage.removeItem('listenerStatus');
       await AsyncStorage.setItem('showLoginOffers', 'true');
+      await AsyncStorage.setItem('pendingEmptyWalletSimOnLogin', 'true');
       await AsyncStorage.removeItem('pending_signup_otp_step').catch(() => {});
+      socketService.triggerLocalEvent('auth_session_changed');
       
       setUserName(result.data.user.name);
       setShowWelcomePopup(true);

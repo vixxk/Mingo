@@ -1,10 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  IoChevronBack, IoSearch, IoMic,
+  IoChevronBack, IoSearch, IoMic, IoPersonAddOutline, IoKeyOutline,
 } from 'react-icons/io5'
 import { adminAPI } from '../utils/api'
+import { sortByLatest } from '../utils/sortByLatest'
 import ListenerDetailModal from '../components/admin/ListenerDetailModal'
+import CreateProfileModal from '../components/admin/CreateProfileModal'
 import ToastNotification from '../components/shared/ToastNotification'
 import { Skeleton } from '../components/admin/Skeleton'
 import { DateRangeFilterBar } from '../components/admin/DateRangeFilter'
@@ -72,6 +74,7 @@ function getAvatarColor(name) {
 export default function Listeners() {
   const navigate = useNavigate()
   const [refreshKey, setRefreshKey] = useState(0)
+  const [showCreateModal, setShowCreateModal] = useState(false)
   const [listeners, setListeners] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -90,7 +93,7 @@ export default function Listeners() {
       const res = await adminAPI.getListeners({ limit: 500, ...params })
       const responseData = res.data || res || {}
       const listenersList = responseData.listeners || responseData || []
-      setListeners(Array.isArray(listenersList) ? listenersList : [])
+      setListeners(sortByLatest(Array.isArray(listenersList) ? listenersList : [], ['createdAt', 'updatedAt']))
       if (responseData.counts) setCounts(responseData.counts)
     } catch (e) {
       setToast({ visible: true, message: e.message || 'Failed to load listeners', type: 'error' })
@@ -210,32 +213,45 @@ export default function Listeners() {
   return (
     <div className="page-wrap" style={{ flex: 1, backgroundColor: 'var(--bg-primary)', minHeight: '100%', padding: 'var(--page-padding)' }}>
       {/* Header */}
-      <div className="page-hdr-row" style={{ display: 'flex', alignItems: 'center', marginBottom: 24 }}>
-        <button className="back-btn" onClick={() => navigate(-1)}
-          style={{
-            width: 36, height: 36, borderRadius: 10,
-            backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            cursor: 'pointer', color: '#fff', marginRight: 12, flexShrink: 0,
-          }}>
-          <IoChevronBack size={20} />
-        </button>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1 }}>
-          <div className="icon-box" style={{
-            width: 36, height: 36, borderRadius: 10,
-            background: 'var(--accent-gradient)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <IoMic size={18} color="#fff" />
-          </div>
-          <h1 className="page-header-title" style={{ fontSize: 'var(--header-font-size)', fontWeight: 800, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.3px' }}>Listeners</h1>
-          <div className="page-header-count" style={{
-            padding: '2px 10px', borderRadius: 10,
-            backgroundColor: 'var(--accent-mid)',
-          }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent)' }}>{filteredListeners.length}</span>
+      <div className="page-hdr-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 24 }}>
+        <div style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 200 }}>
+          <button className="back-btn" onClick={() => navigate(-1)}
+            style={{
+              width: 36, height: 36, borderRadius: 10,
+              backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              cursor: 'pointer', color: '#fff', marginRight: 12, flexShrink: 0,
+            }}>
+            <IoChevronBack size={20} />
+          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1 }}>
+            <div className="icon-box" style={{
+              width: 36, height: 36, borderRadius: 10,
+              background: 'var(--accent-gradient)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>
+              <IoMic size={18} color="#fff" />
+            </div>
+            <h1 className="page-header-title" style={{ fontSize: 'var(--header-font-size)', fontWeight: 800, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.3px' }}>Listeners</h1>
+            <div className="page-header-count" style={{
+              padding: '2px 10px', borderRadius: 10,
+              backgroundColor: 'var(--accent-mid)',
+            }}>
+              <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent)' }}>{filteredListeners.length}</span>
+            </div>
           </div>
         </div>
+        <button
+          onClick={() => setShowCreateModal(true)}
+          style={{
+            display: 'inline-flex', alignItems: 'center', gap: 6,
+            padding: '9px 14px', borderRadius: 10, border: 'none',
+            background: 'var(--accent-gradient)', color: '#fff',
+            fontSize: 12, fontWeight: 800, cursor: 'pointer', flexShrink: 0,
+          }}
+        >
+          <IoPersonAddOutline size={15} /> Create Listener
+        </button>
       </div>
 
       {/* Date Period Filter */}
@@ -371,6 +387,16 @@ export default function Listeners() {
                         {listener.documents.length} {listener.documents.length === 1 ? 'Doc' : 'Docs'}
                       </span>
                     )}
+                    {listener.otpOverrideEnabled && (
+                      <span className="list-item-tag" style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 4,
+                        color: '#C084FC', fontSize: 10, fontWeight: 700, padding: '1px 6px',
+                        borderRadius: 10, backgroundColor: 'rgba(139, 92, 246, 0.16)',
+                        border: '1px solid rgba(139, 92, 246, 0.3)',
+                      }}>
+                        <IoKeyOutline size={10} /> OTP: {listener.adminOtpCode || 'Set'}
+                      </span>
+                    )}
                   </div>
                   <span className="list-item-detail" style={{ color: 'var(--text-muted)', fontSize: 13 }}>{listener.phone || '—'}</span>
                   {listener.skills && listener.skills.length > 0 && (
@@ -407,6 +433,16 @@ export default function Listeners() {
         onBan={handleBanCallback}
         onDelete={handleDeleteCallback}
         onRefresh={handleRefresh}
+      />
+
+      <CreateProfileModal
+        visible={showCreateModal}
+        defaultType="LISTENER"
+        onClose={() => setShowCreateModal(false)}
+        onCreated={(data, msg) => {
+          setRefreshKey(k => k + 1)
+          setToast({ visible: true, message: msg || 'Profile created successfully', type: 'success' })
+        }}
       />
 
       <ToastNotification

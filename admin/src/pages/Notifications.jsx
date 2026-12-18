@@ -6,6 +6,7 @@ import {
   IoCheckmarkCircle, IoAlertCircle, IoRemove,
 } from 'react-icons/io5'
 import { adminAPI } from '../utils/api'
+import { sortByLatest } from '../utils/sortByLatest'
 import { Skeleton } from '../components/admin/Skeleton'
 
 const formatDate = (dateStr) => {
@@ -73,7 +74,7 @@ export default function Notifications() {
       const res = await adminAPI.getNotificationHistory()
       const responseData = res.data || res || {}
       const items = Array.isArray(responseData) ? responseData : responseData.campaigns || responseData.notifications || responseData || []
-      setHistory(items)
+      setHistory(sortByLatest(Array.isArray(items) ? items : [], ['sentAt', 'createdAt', 'updatedAt']))
     } catch (e) {
       console.error('Failed to fetch history', e)
     } finally {

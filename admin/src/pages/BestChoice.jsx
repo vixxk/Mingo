@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { IoAdd, IoClose, IoSearch, IoStar, IoCalendar, IoChevronBack, IoChevronForward } from 'react-icons/io5'
 import { adminAPI } from '../utils/api'
+import { sortByLatest } from '../utils/sortByLatest'
 import ToastNotification from '../components/shared/ToastNotification'
 import { Skeleton } from '../components/admin/Skeleton'
 
@@ -36,8 +37,8 @@ export default function BestChoice() {
       const res = await adminAPI.getListeners({ bestChoice: true, limit: 200 })
       const responseData = res.data || res || {}
       const allListeners = responseData.listeners || responseData || []
-      const bestChoiceListeners = Array.isArray(allListeners) 
-        ? allListeners.filter(l => l.bestChoice || l.isBestChoice) 
+      const bestChoiceListeners = Array.isArray(allListeners)
+        ? sortByLatest(allListeners.filter(l => l.bestChoice || l.isBestChoice), ['createdAt', 'updatedAt'])
         : []
       setListeners(bestChoiceListeners)
     } catch (e) {
@@ -65,7 +66,7 @@ export default function BestChoice() {
         const list = responseData.listeners || (Array.isArray(responseData) ? responseData : [])
         setSearchResults(
           Array.isArray(list)
-            ? list.filter(l => !l.isDeleted && !l.isBanned)
+            ? sortByLatest(list.filter(l => !l.isDeleted && !l.isBanned), ['createdAt', 'updatedAt'])
             : []
         )
       } catch {
@@ -88,7 +89,7 @@ export default function BestChoice() {
         setToast({ visible: true, message: `${listener.name} removed from Best Choice`, type: 'success' })
       } else {
         const updated = { ...listener, isBestChoice: true, bestChoice: true }
-        setListeners(prev => [...prev, updated])
+        setListeners(prev => sortByLatest([...prev, updated], ['createdAt', 'updatedAt']))
         setSearchResults(prev => prev.filter(r => (r._id || r.id) !== id))
         setToast({ visible: true, message: `${listener.name} added as Best Choice`, type: 'success' })
       }

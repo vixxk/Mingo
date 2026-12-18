@@ -20,6 +20,7 @@ import ContactShareBlockPopup from '../../components/shared/ContactShareBlockPop
 import AbusiveMessagePopup from '../../components/shared/AbusiveMessagePopup';
 import InsufficientBalancePopup from '../../components/shared/InsufficientBalancePopup';
 import StatusPopup from '../../components/shared/StatusPopup';
+import SafetyNoticeBanner from '../../components/shared/SafetyNoticeBanner';
 import { getAvatarUrl } from '../../utils/avatars';
 import { analyzeMessage, containsPhoneNumber, maskPhoneNumbers, stripPhoneNumbers } from '../../utils/contactSafety';
 import { analyzeAbuse } from '../../utils/abusiveLanguage';
@@ -410,6 +411,7 @@ export default function ChatScreen() {
 
   const [messages, setMessages] = useState([]);
   const [isAdminChat, setIsAdminChat] = useState(paramIsAdmin === 'true');
+  const [isSampleListener, setIsSampleListener] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showEmojis, setShowEmojis] = useState(false);
   const [message, setMessage] = useState('');
@@ -651,6 +653,11 @@ export default function ChatScreen() {
             if (response.data.isAdmin !== undefined) {
               setIsAdminChat(response.data.isAdmin);
             }
+            if (response.data.isSample || response.data.otherUser?.isSample) {
+              setIsSampleListener(true);
+            } else {
+              setIsSampleListener(false);
+            }
             
             const parts = response.data.participants || [];
             const other = parts.find(p => p.toString() !== myId?.toString());
@@ -665,6 +672,15 @@ export default function ChatScreen() {
                 setOtherName(response.data.otherUser.name || paramName);
                 setOtherAvatarIndex(String(response.data.otherUser.avatarIndex ?? paramAvatarIndex));
                 setOtherGender(response.data.otherUser.gender || paramGender);
+                if (response.data.otherUser.isOnline !== undefined) {
+                  setIsListenerOnline(response.data.otherUser.isOnline !== false);
+                }
+                if (response.data.otherUser.audioEnabled !== undefined) {
+                  setOtherAudioEnabled(response.data.otherUser.audioEnabled !== false);
+                }
+                if (response.data.otherUser.videoEnabled !== undefined) {
+                  setOtherVideoEnabled(response.data.otherUser.videoEnabled === true);
+                }
               }
               
               // Fetch the other user's profile for display (name, avatar, gender)
@@ -1048,6 +1064,11 @@ export default function ChatScreen() {
         };
         setMessages(prev => [...prev, errorMsg]);
         setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+      } else if (data.type === 'waiting_for_reply') {
+        setWaitingForReply(true);
+        setMessages((prev) =>
+          prev.filter((m) => !(typeof m.id === 'string' && m.id.startsWith('temp_')))
+        );
       }
     };
 
@@ -1510,23 +1531,11 @@ export default function ChatScreen() {
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
       >
         {/* Permanent safety reminder banner */}
-        {showSafetyNotice && (
-          <View style={styles.safetyNoticeBanner}>
-            <View style={styles.safetyNoticeIconWrap}>
-              <Ionicons name="shield-checkmark" size={wp(4.5)} color="#F87171" />
-            </View>
-            <Text style={styles.safetyNoticeText}>
-              Safety Reminder: Please do not share your phone number or other personal contact details.
-            </Text>
-            <TouchableOpacity
-              onPress={() => setShowSafetyNotice(false)}
-              hitSlop={{ top: wp(2.5), bottom: wp(2.5), left: wp(2.5), right: wp(2.5) }}
-              style={styles.safetyNoticeClose}
-            >
-              <Ionicons name="close" size={wp(4.2)} color="rgba(255,255,255,0.5)" />
-            </TouchableOpacity>
-          </View>
-        )}
+        <SafetyNoticeBanner
+          visible={showSafetyNotice}
+          onDismiss={() => setShowSafetyNotice(false)}
+          variant="chat"
+        />
         {loading ? (
           <ChatSkeleton />
         ) : displayedMessages.length === 0 ? (
@@ -1647,7 +1656,7 @@ export default function ChatScreen() {
             editable={!chatBlocked && !waitingForReply}
           />
           <View style={styles.inputActions}>
-            {userRole === 'USER' && (
+            {userRole === 'USER' && !isSampleListener && (
               <TouchableOpacity activeOpacity={0.7} style={styles.inputAction} onPress={() => !chatBlocked && !waitingForReply && setShowGiftPopup(true)}>
                 <Ionicons name="gift-outline" size={wp(5.5)} color={waitingForReply ? '#4B5563' : '#A855F7'} />
               </TouchableOpacity>
@@ -2008,25 +2017,6 @@ const styles = StyleSheet.create({
   },
 
   // Safety reminder banner (top of message list)
-  safetyNoticeBanner: {
-    flexDirection: 'row', alignItems: 'center', gap: wp(2),
-    backgroundColor: 'rgba(127, 29, 29, 0.25)',
-    borderWidth: wp(0.25), borderColor: 'rgba(239, 68, 68, 0.35)',
-    borderRadius: wp(3.5), paddingHorizontal: wp(3), paddingVertical: hp(1),
-    marginBottom: hp(1.5),
-  },
-  safetyNoticeIconWrap: {
-    width: wp(7), height: wp(7), borderRadius: wp(3.5),
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  safetyNoticeText: {
-    flex: 1, fontSize: wp(3), color: 'rgba(255,255,255,0.85)',
-    fontFamily: 'Inter_500Medium', lineHeight: wp(4.4),
-  },
-  safetyNoticeClose: { padding: wp(0.5) },
-
-  // Permanent phone-ban banner (above input)
   // Live warning chip while a number is being typed
   phoneWarningChip: {
     flexDirection: 'row', alignItems: 'center', gap: wp(1.5),

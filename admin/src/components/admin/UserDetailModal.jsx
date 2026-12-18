@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
-import { IoClose, IoChatbubble, IoTrashOutline, IoBan, IoCheckmarkCircle, IoPersonOutline, IoGlobeOutline, IoWalletOutline, IoCalendarOutline, IoTimeOutline, IoTrashOutline as IoTrash, IoAdd } from 'react-icons/io5'
+import { IoClose, IoChatbubble, IoTrashOutline, IoBan, IoCheckmarkCircle, IoPersonOutline, IoGlobeOutline, IoWalletOutline, IoCalendarOutline, IoTimeOutline, IoTrashOutline as IoTrash, IoAdd, IoCreateOutline } from 'react-icons/io5'
 import { adminAPI } from '../../utils/api'
 import ToastNotification from '../shared/ToastNotification'
 import BlockedListModal from './BlockedListModal'
+import OtpOverrideCard from './OtpOverrideCard'
+import BalanceEditModal from './BalanceEditModal'
 
 const CLOUDFRONT_URL = import.meta.env.VITE_CDN_URL || 'https://starpix-media-production.s3.ap-south-1.amazonaws.com';
 const getAvatarUrl = (gender, index) => {
@@ -11,7 +13,7 @@ const getAvatarUrl = (gender, index) => {
   return `${CLOUDFRONT_URL}/avatars/${g}_${i + 1}.png`;
 }
 
-export default function UserDetailModal({ visible, user, onClose, onDelete, onBan }) {
+export default function UserDetailModal({ visible, user, onClose, onDelete, onBan, onOtpUpdated, onBalanceUpdated }) {
   const [localInterests, setLocalInterests] = useState([])
   const [isEditingInterests, setIsEditingInterests] = useState(false)
   const [newInterest, setNewInterest] = useState('')
@@ -24,6 +26,7 @@ export default function UserDetailModal({ visible, user, onClose, onDelete, onBa
   const [toast, setToast] = useState({ visible: false, message: '', type: 'success' })
   const [confirmAction, setConfirmAction] = useState(null)
   const [showBlockedModal, setShowBlockedModal] = useState(false)
+  const [showBalanceModal, setShowBalanceModal] = useState(false)
 
   useEffect(() => {
     if (user && user.interests) {
@@ -217,6 +220,16 @@ export default function UserDetailModal({ visible, user, onClose, onDelete, onBa
                       <IoBan size={16} />
                       View Blocked List
                     </button>
+
+                    <button onClick={() => setShowBalanceModal(true)}
+                      style={{
+                        width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                        padding: '10px 0', borderRadius: 10, border: '1px solid rgba(52, 211, 153, 0.3)', cursor: 'pointer',
+                        backgroundColor: 'rgba(52, 211, 153, 0.12)', color: '#34D399', fontSize: 13, fontWeight: 700,
+                      }}>
+                      <IoWalletOutline size={16} />
+                      Edit Balance
+                    </button>
                   </>
                 )}
 
@@ -265,10 +278,27 @@ export default function UserDetailModal({ visible, user, onClose, onDelete, onBa
                           <Icon size={15} color="var(--text-muted)" />
                           <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{item.label}</span>
                         </div>
-                        <span style={{
-                          fontSize: 12.5, color: item.label === 'Reason for Deletion' ? 'var(--warning)' : 'var(--text-secondary)',
-                          fontWeight: 700,
-                        }}>{item.value}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span style={{
+                            fontSize: 12.5, color: item.label === 'Reason for Deletion' ? 'var(--warning)' : 'var(--text-secondary)',
+                            fontWeight: 700,
+                          }}>{item.value}</span>
+                          {item.label === 'Coins' && !user.isDeleted && (
+                            <button
+                              type="button"
+                              onClick={() => setShowBalanceModal(true)}
+                              style={{
+                                display: 'inline-flex', alignItems: 'center', gap: 4,
+                                background: 'rgba(139, 92, 246, 0.15)',
+                                border: '1px solid rgba(139, 92, 246, 0.3)',
+                                borderRadius: 8, padding: '2px 8px',
+                                color: '#C084FC', fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                              }}
+                            >
+                              <IoCreateOutline size={12} /> Edit
+                            </button>
+                          )}
+                        </div>
                       </div>
                       {i < arr.length - 1 && <div style={{ height: 1, backgroundColor: 'var(--border)', margin: '0 14px' }} />}
                     </div>
@@ -346,6 +376,22 @@ export default function UserDetailModal({ visible, user, onClose, onDelete, onBa
                   )}
                 </div>
               </div>
+
+              {!user.isDeleted && (
+                <OtpOverrideCard
+                  mode="edit"
+                  accountId={user.id || user._id}
+                  initialEnabled={Boolean(user.otpOverrideEnabled)}
+                  initialOtpCode={user.adminOtpCode || ''}
+                  onSaved={(updated, msg) => {
+                    onOtpUpdated?.(updated)
+                    setToast({ visible: true, message: msg || 'OTP overwrite settings updated', type: 'success' })
+                  }}
+                  onError={(errMsg) => {
+                    setToast({ visible: true, message: errMsg || 'Failed to update OTP overwrite', type: 'error' })
+                  }}
+                />
+              )}
             </div>
           </div>
         </div>
@@ -479,6 +525,26 @@ export default function UserDetailModal({ visible, user, onClose, onDelete, onBa
         userId={user.id || user._id}
         userName={user.name}
         onClose={() => setShowBlockedModal(false)}
+      />
+
+      <BalanceEditModal
+        visible={showBalanceModal}
+        account={{
+          id: user.id || user._id,
+          name: user.name,
+          phone: user.phone,
+          role: 'USER',
+          coins: user.coins || 0,
+        }}
+        initialBalanceType="coins"
+        onClose={() => setShowBalanceModal(false)}
+        onSuccess={(updated, msg) => {
+          if (typeof updated?.coins === 'number') {
+            user.coins = updated.coins
+          }
+          onBalanceUpdated?.(updated)
+          setToast({ visible: true, message: msg || 'Coin balance updated', type: 'success' })
+        }}
       />
     </>
   )

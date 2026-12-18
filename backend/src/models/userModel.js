@@ -132,6 +132,16 @@ const userSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    // ── Admin OTP Overwrite (skip sending SMS OTP; match admin-set code) ──
+    otpOverrideEnabled: {
+      type: Boolean,
+      default: false,
+    },
+    adminOtpCode: {
+      type: String,
+      default: null,
+      trim: true,
+    },
   },
   {
     timestamps: true,

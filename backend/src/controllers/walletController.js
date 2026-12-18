@@ -18,7 +18,7 @@ const getCoinsPerDiamond = async () => {
 };
 
 const COIN_PACKAGES = [
-  { id: '1',  googleProductId: 'mingo_coins_80',    purchaseOptionId: 'buy_80_coins',    coins: 80,    originalPrice: 62,    price: 62,    discount: 0,  tag: 'Starter Offer', subTag: '',               isPopular: false },
+  { id: '1',  googleProductId: 'mingo_coins_80',    offerGoogleProductId: 'mingo_coins_80_offer', purchaseOptionId: 'buy_80_coins',    coins: 80,    originalPrice: 62,    price: 62,    discount: 0,  tag: 'Starter Offer', subTag: '',               isPopular: false },
   { id: '2',  googleProductId: 'mingo_coins_300',   purchaseOptionId: 'buy_300_coins',   coins: 300,   originalPrice: 149,   price: 149,   discount: 0,  tag: '',              subTag: '',               isPopular: false },
   { id: '3',  googleProductId: 'mingo_coins_450',   purchaseOptionId: 'buy_450_coins',   coins: 450,   originalPrice: 251,   price: 251,   discount: 0,  tag: 'Most Popular',  subTag: '',               isPopular: true  },
   { id: '4',  googleProductId: 'mingo_coins_1100',  purchaseOptionId: 'buy_1100_coins',  coins: 1100,  originalPrice: 550,   price: 550,   discount: 0,  tag: 'Hot',           subTag: '',               isPopular: false },
@@ -31,6 +31,7 @@ const COIN_PACKAGES = [
   { id: '11', googleProductId: 'mingo_coins_30000', purchaseOptionId: 'buy_30000_coins', coins: 30000, originalPrice: 12000, price: 7500,  discount: 38, tag: 'Mega Pack',     subTag: 'Flat ₹4500 off', isPopular: false },
   { id: '12', googleProductId: 'mingo_coins_50000', purchaseOptionId: 'buy_50000_coins', coins: 50000, originalPrice: 18000, price: 11000, discount: 39, tag: 'Ultimate Pack', subTag: 'Flat ₹7000 off', isPopular: false },
   { id: '13', googleProductId: 'mingo_coins_10',    purchaseOptionId: 'buy_10_coins',    coins: 10,    originalPrice: 10,    price: 10,    discount: 0,  tag: 'Mini Pack',     subTag: '',               isPopular: false },
+  { id: '14', googleProductId: 'mingo_coins_75',    purchaseOptionId: 'buy_75_coins',    coins: 75,    originalPrice: 59,    price: 49,    discount: 17, tag: 'Welcome Offer', subTag: 'Flat ₹10 off',   isPopular: false, isPopupOnly: true },
 ];
 
 class WalletController {
@@ -45,16 +46,20 @@ class WalletController {
 
     let dbPackages = [];
     try {
-      const settings = await SystemSettings.getSettings();
-      const count = settings.activePackagesCount || 13;
-      const allDbPackages = (await WalletController._getPackages()) || [];
-      dbPackages = allDbPackages.slice(0, count);
+      await SystemSettings.getSettings();
+      dbPackages = (await WalletController._getPackages()) || [];
     } catch (e) {
       console.error('[Wallet] Error fetching DB packages:', e.message);
     }
 
+    const isStarterOfferPkg = (item) =>
+      String(item.id) === '1' ||
+      (item.tag && item.tag.toLowerCase() === 'starter offer');
+
     const matchPkg = (item) =>
       item.googleProductId === normalizedTarget ||
+      item.offerGoogleProductId === normalizedTarget ||
+      (normalizedTarget === 'mingo_coins_80_offer' && isStarterOfferPkg(item)) ||
       item.id === normalizedTarget ||
       (item._id && item._id.toString() === normalizedTarget);
 
@@ -65,9 +70,24 @@ class WalletController {
     if (!pkg) return null;
 
     const p = pkg.toObject ? pkg.toObject() : { ...pkg };
-    if (!p.googleProductId && p.coins) {
+    const baseGoogleProductId = p.googleProductId || (p.coins ? `mingo_coins_${p.coins}` : undefined);
+    const offerGoogleProductId = p.offerGoogleProductId || (isStarterOfferPkg(p) ? 'mingo_coins_80_offer' : undefined);
+
+    p.baseGoogleProductId = baseGoogleProductId;
+    if (offerGoogleProductId) {
+      p.offerGoogleProductId = offerGoogleProductId;
+    }
+
+    if (
+      (offerGoogleProductId && normalizedTarget === offerGoogleProductId) ||
+      (normalizedTarget === 'mingo_coins_80_offer' && isStarterOfferPkg(p))
+    ) {
+      p.googleProductId = normalizedTarget;
+      p.isOfferSku = true;
+    } else if (!p.googleProductId && p.coins) {
       p.googleProductId = `mingo_coins_${p.coins}`;
     }
+
     if (!p.purchaseOptionId && p.coins) {
       p.purchaseOptionId = `buy_${p.coins}_coins`;
     }
@@ -172,9 +192,10 @@ class WalletController {
       (Date.now() - new Date(user.signupTimestamp).getTime()) < 6 * 3600 * 1000
     );
 
-    const effectiveDiscount = isFirstPurchaseEligible
-      ? Math.min((pkg.discount || 0) + 50, 80)
-      : (pkg.discount || 0);
+    const isFixedOfferPack = String(pkg.id) === '14' || pkg.googleProductId === 'mingo_coins_75';
+    const effectiveDiscount = isFixedOfferPack
+      ? (pkg.discount ?? 17)
+      : (isFirstPurchaseEligible ? Math.min((pkg.discount || 0) + 50, 80) : (pkg.discount || 0));
     const effectivePrice = pkg.price ?? Math.round((pkg.originalPrice || pkg.price || 0) * (1 - effectiveDiscount / 100));
 
     // Atomically claim the purchaseToken once before crediting the wallet.
@@ -401,19 +422,31 @@ class WalletController {
 
       const settings = await SystemSettings.getSettings();
       const count = settings.activePackagesCount || 13;
-      const dbPackages = (await WalletController._getPackages()).slice(0, count);
+      const allDbPackages = (await WalletController._getPackages()) || [];
+      const dbPackages = allDbPackages
+        .filter((p) => !p.isPopupOnly && String(p.id) !== '14' && p.googleProductId !== 'mingo_coins_75')
+        .slice(0, count);
       const packages = dbPackages.map((pkg) => {
         const p = pkg.toObject ? pkg.toObject() : pkg;
-        const effectiveDiscount = isFirstPurchaseEligible
-          ? Math.min((p.discount || 0) + 50, 80)
-          : (p.discount || 0);
-        const effectivePrice = isFirstPurchaseEligible
-          ? Math.round((p.originalPrice || p.price) * (1 - effectiveDiscount / 100))
-          : (p.price ?? Math.round((p.originalPrice || p.price) * (1 - effectiveDiscount / 100)));
+        const baseGoogleProductId = p.googleProductId || `mingo_coins_${p.coins}`;
+        const offerGoogleProductId = p.offerGoogleProductId
+          || (String(p.id) === '1' || (p.tag && p.tag.toLowerCase() === 'starter offer') ? 'mingo_coins_80_offer' : undefined);
+        const useStarterOfferSku = Boolean(isFirstPurchaseEligible && offerGoogleProductId);
+        const isFixedOfferPack = String(p.id) === '14' || baseGoogleProductId === 'mingo_coins_75';
+        const effectiveDiscount = isFixedOfferPack
+          ? (p.discount ?? 17)
+          : (isFirstPurchaseEligible ? Math.min((p.discount || 0) + 50, 80) : (p.discount || 0));
+        const effectivePrice = isFixedOfferPack
+          ? (p.price ?? 49)
+          : (isFirstPurchaseEligible
+            ? Math.round((p.originalPrice || p.price) * (1 - effectiveDiscount / 100))
+            : (p.price ?? Math.round((p.originalPrice || p.price) * (1 - effectiveDiscount / 100))));
 
         return {
           ...p,
-          googleProductId: p.googleProductId || `mingo_coins_${p.coins}`,
+          baseGoogleProductId,
+          ...(offerGoogleProductId ? { offerGoogleProductId } : {}),
+          googleProductId: useStarterOfferSku ? offerGoogleProductId : baseGoogleProductId,
           purchaseOptionId: p.purchaseOptionId || `buy_${p.coins}_coins`,
           discount: effectiveDiscount,
           price: effectivePrice,
@@ -906,6 +939,80 @@ class WalletController {
         requiredCoins,
         feature: feature || 'chat',
       }, hasSufficient ? 'Sufficient balance' : 'Insufficient balance');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async getPromoConfig(req, res, next) {
+    try {
+      const SampleListener = require('../models/SampleListener');
+      const settings = await SystemSettings.getSettings();
+      await SampleListener.ensureSeeded(settings);
+
+      const marketingDefaults = {
+        enabled: true,
+        showOnLogin: true,
+        showAfterCall: true,
+        callFrequency: 1,
+        cooldownMinutes: 0,
+      };
+      const limitedOfferDefaults = {
+        subtitle: 'Limited Time Offer',
+        title: '',
+        iconType: 'gift_image',
+        customImageUrl: '',
+        pricingMode: 'package',
+        packageId: '1',
+        customCoins: 80,
+        customOriginalPrice: 62,
+        customNewPrice: 31,
+        ctaText: '',
+      };
+      const simDefaults = {
+        enabled: true,
+        firstLoginOnly: false,
+        delaySeconds: 4,
+        cooldownMinutes: 0,
+        callType: 'audio',
+        callerName: '',
+        callerAvatarIndex: 2,
+        popupTitle: 'Oops! Low Balance',
+        popupMessage: "You don't have enough coins for this call. Recharge ₹49 and get benefits worth ₹59.",
+        rechargeAmount: 49,
+        benefitAmount: 59,
+        ctaText: 'Recharge ₹49 Now',
+      };
+
+      const marketingRaw = settings.marketingPopup?.toObject?.() || settings.marketingPopup || {};
+      const limitedOfferRaw = settings.limitedOfferPopup?.toObject?.() || settings.limitedOfferPopup || {};
+      const simRaw = settings.emptyWalletSimulation?.toObject?.() || settings.emptyWalletSimulation || {};
+
+      const coinPackages = settings.coinPricing || COIN_PACKAGES;
+      const starterPkg = coinPackages.find((p) => String(p.id) === '1' || (p.tag && p.tag.toLowerCase() === 'starter offer')) || coinPackages[0];
+      const starterOfferProductId = starterPkg?.offerGoogleProductId || 'mingo_coins_80_offer';
+      const pack49 = coinPackages.find((p) => String(p.id) === '14' || p.googleProductId === 'mingo_coins_75' || Number(p.price) === 49);
+
+      let sampleCallerPool = [];
+      if (settings.sampleListenersEnabled !== false) {
+        sampleCallerPool = await SampleListener.find({ isEnabled: true })
+          .select('name category gender avatarIndex')
+          .lean();
+      }
+
+      return ApiResponse.success(res, {
+        marketingPopup: { ...marketingDefaults, ...marketingRaw },
+        limitedOfferPopup: { ...limitedOfferDefaults, ...limitedOfferRaw, starterOfferProductId },
+        emptyWalletSimulation: {
+          ...simDefaults,
+          ...simRaw,
+          offerPackageId: String(pack49?.id || '14'),
+          offerGoogleProductId: pack49?.googleProductId || 'mingo_coins_75',
+          offerCoins: Number(simRaw.offerCoins || pack49?.coins || 75),
+        },
+        sampleListenersEnabled: settings.sampleListenersEnabled !== false,
+        sampleCallerPool,
+      }, 'Promo configuration retrieved');
     } catch (err) {
       next(err);
     }

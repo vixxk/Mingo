@@ -8,6 +8,12 @@ const payoutAccountSchema = new mongoose.Schema(
       required: true,
       unique: true,
     },
+    customerName: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 100,
+    },
     bankName: {
       type: String,
       default: '',
@@ -50,7 +56,6 @@ const payoutAccountSchema = new mongoose.Schema(
   }
 );
 
-payoutAccountSchema.index({ userId: 1 });
 payoutAccountSchema.index({ isComplete: 1 });
 
 module.exports = mongoose.model('PayoutAccount', payoutAccountSchema);

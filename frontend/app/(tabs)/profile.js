@@ -17,7 +17,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useRouter, useFocusEffect } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ms, s, vs } from '../../utils/responsive';
-import { authAPI, userAPI } from '../../utils/api';
+import { authAPI, userAPI, clearLocalAuthSession } from '../../utils/api';
 import { getAvatarUrl } from '../../utils/avatars';
 import { socketService } from '../../utils/socket';
 import RaiseIssuePopup from '../../components/shared/RaiseIssuePopup';
@@ -242,7 +242,7 @@ export default function ProfileScreen() {
   const confirmLogout = async () => {
     try {
       // Clear keys first
-      await AsyncStorage.multiRemove(['userToken', 'token', 'user', 'listenerStatus', 'isAdmin', 'userGender', 'userAvatarIndex', 'userName']);
+      await clearLocalAuthSession();
       // Disconnect socket
       try {
         socketService.disconnect();

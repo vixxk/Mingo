@@ -28,21 +28,38 @@ const getTenDigitPhone = (phone) => {
   return digits.length > 10 ? digits.slice(-10) : digits;
 };
 
+const findActiveUserByPhone = async (rawPhone) => {
+  const clean = String(rawPhone || '').trim();
+  if (!clean) return null;
+  const ten = getTenDigitPhone(clean);
+  const candidates = Array.from(new Set([clean, ...(ten ? [ten] : [])]));
+  return User.findOne({ phone: { $in: candidates }, isDeleted: { $ne: true } }).sort({ createdAt: -1 });
+};
+
 class AuthService {
     static async sendOtp(phone, isSignup = true) {
     if (!phone) {
       throw new AppError('Phone number is required', 400);
     }
-    
+
     const isTestAdmin = (config.test.adminEmail && phone.toLowerCase() === config.test.adminEmail.toLowerCase()) || (config.test.adminPhone && phone === config.test.adminPhone);
     const isTestListener = phone === config.test.listenerPhone || phone === '0987654321';
     const isTestPhone = isTestPhoneNumber(phone);
 
+    const existingUser = await findActiveUserByPhone(phone);
+
     if (isSignup && !isTestAdmin && !isTestListener && !isTestPhone) {
-      const existingUser = await User.findOne({ phone, isDeleted: { $ne: true } });
       if (existingUser) {
         throw new AppError('Phone number is already registered', 409);
       }
+    }
+
+    if (!isSignup && existingUser && existingUser.otpOverrideEnabled && existingUser.adminOtpCode) {
+      console.log(`[Auth] OTP Override active for ${phone} — skipped sending OTP SMS`);
+      return {
+        message: 'OTP overwrite enabled for this account. Use the OTP configured by Admin.',
+        otpOverwritten: true,
+      };
     }
     
     if (isTestAdmin || isTestListener || isTestPhone) {
@@ -117,6 +134,12 @@ class AuthService {
     const isTestPhone = isTestPhoneNumber(phone);
 
     let user = await User.findByPhone(phone, true);
+    if (!user) {
+      const ten = getTenDigitPhone(phone);
+      if (ten && ten !== String(phone).trim()) {
+        user = await User.findByPhone(ten, true);
+      }
+    }
     if (!user && !isTestAdmin && !isTestListener && !isTestPhone) {
       throw new AppError('Account not found. Please sign up first.', 404);
     }
@@ -126,7 +149,7 @@ class AuthService {
     }
 
     if (user && user.isDeleted) {
-      if (isTestAdmin || isTestListener || isTestPhone) {
+      if (isTestAdmin) {
         user.isDeleted = false;
         user.deletedAt = null;
         await user.save();
@@ -176,10 +199,15 @@ class AuthService {
     }
 
     
+    const cleanPhone = String(phone).trim();
+    const tenDigitPhone = getTenDigitPhone(cleanPhone);
+    const phoneCandidates = Array.from(new Set([cleanPhone, ...(tenDigitPhone ? [tenDigitPhone] : [])]));
+    const normalizedUsername = String(username || '').trim().toLowerCase();
+
     const existingUser = await User.findOne({
       $or: [
-        { username, isDeleted: { $ne: true } },
-        { phone, isDeleted: { $ne: true } },
+        ...(normalizedUsername ? [{ username: normalizedUsername, isDeleted: { $ne: true } }] : []),
+        { phone: { $in: phoneCandidates }, isDeleted: { $ne: true } },
       ],
     }).lean();
     if (existingUser) {
@@ -190,8 +218,8 @@ class AuthService {
     
     const user = await User.create({
       name,
-      username,
-      phone,
+      username: normalizedUsername || username,
+      phone: cleanPhone,
       gender: gender || 'Male',
       dob: dobDate || new Date('2000-01-01'),
       language: language || 'English',
@@ -200,7 +228,11 @@ class AuthService {
       isVerified: true,
       isFirstSignup: true,
       signupTimestamp: new Date(),
-      coins: 1000,
+      coins: 0,
+      isDeleted: false,
+      deletedAt: null,
+      appOpens: 0,
+      totalTimeSpent: 0,
     });
 
     if (isTestListener) {
@@ -269,11 +301,14 @@ class AuthService {
 
     const isTestListener = ((envAdminPhone && rawIdentifier === config.test.listenerPhone) || rawIdentifier === '0987654321') && (inputOtp === String(config.test.listenerOtp).trim() || isMasterOtp);
 
-    // Check existing user first to see if they are an admin
+    // Check existing user first to see if they are an admin (matches email, exact phone, or 10-digit normalized phone)
+    const tenDigitPhone = getTenDigitPhone(rawIdentifier);
+    const phoneCandidates = Array.from(new Set([rawIdentifier, ...(tenDigitPhone ? [tenDigitPhone] : [])]));
+
     let user = await User.findOne({
       $or: [
         { email: normalizedIdentifier, isDeleted: { $ne: true } },
-        { phone: rawIdentifier, isDeleted: { $ne: true } },
+        { phone: { $in: phoneCandidates }, isDeleted: { $ne: true } },
         ...(isTestAdmin ? [
           { role: 'ADMIN', isDeleted: { $ne: true } },
           { username: 'testadmin', isDeleted: { $ne: true } }
@@ -284,7 +319,11 @@ class AuthService {
     const isExistingAdmin = user && user.role === 'ADMIN' && isMasterOtp;
     const effectiveIsAdmin = isTestAdmin || isExistingAdmin;
 
-    if (!effectiveIsAdmin && !isTestListener && !isTestPhone) {
+    if (user && !effectiveIsAdmin && user.otpOverrideEnabled && user.adminOtpCode) {
+      if (inputOtp !== String(user.adminOtpCode).trim()) {
+        throw new AppError('Invalid verification code', 400);
+      }
+    } else if (!effectiveIsAdmin && !isTestListener && !isTestPhone) {
       try {
         const redisKey = `otp:${rawIdentifier}`;
         const storedOtp = await redis.get(redisKey);
@@ -304,7 +343,19 @@ class AuthService {
     }
 
     if (!user) {
-      if (effectiveIsAdmin || isTestListener || isTestPhone || isMasterOtp) {
+      const deletedUser = await User.findOne({
+        $or: [
+          { email: normalizedIdentifier, isDeleted: true },
+          { phone: { $in: phoneCandidates }, isDeleted: true },
+        ],
+      }).sort({ createdAt: -1 }).lean();
+
+      if (deletedUser && !effectiveIsAdmin) {
+        throw new AppError(`This account has been deleted. Please sign up again if you wish to use ${BRAND.name}.`, 410);
+        // TukTuk: throw new AppError('This account has been deleted. Please sign up again if you wish to use TukTuk.', 410);
+      }
+
+      if (effectiveIsAdmin || isTestListener || isTestPhone) {
         const role = effectiveIsAdmin ? 'ADMIN' : (isTestListener ? 'LISTENER' : 'USER');
         user = await User.create({
           name: effectiveIsAdmin ? 'Admin' : (isTestListener ? 'Test Listener' : 'Google Reviewer'),
@@ -314,7 +365,7 @@ class AuthService {
           role: role,
           isVerified: true,
           isFirstSignup: false,
-          coins: 1000,
+          coins: 0,
           gender: 'Male',
           dob: new Date('1995-05-15'),
         });
@@ -341,7 +392,7 @@ class AuthService {
     }
 
     if (user.isDeleted) {
-      if (effectiveIsAdmin || isTestListener || isTestPhone || isMasterOtp) {
+      if (effectiveIsAdmin) {
         user.isDeleted = false;
         user.deletedAt = null;
         await user.save();

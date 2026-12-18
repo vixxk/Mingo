@@ -24,7 +24,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { ms, s, vs, hp, wp, SCREEN_HEIGHT, SCREEN_WIDTH, isSmallPhone } from '../../utils/responsive';
-import { authAPI } from '../../utils/api';
+import { authAPI, clearLocalAuthSession } from '../../utils/api';
+import { socketService } from '../../utils/socket';
 import { incomingCallNative } from '../../utils/incomingCall';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BRAND } from '../../utils/brand';
@@ -263,13 +264,17 @@ export default function LoginScreen() {
 
     try {
       const result = await authAPI.login({ phone: phone.trim(), otp: otp.trim() });
+      await clearLocalAuthSession();
       await AsyncStorage.removeItem('pending_login_otp_step').catch(() => {});
-      
-      
+
+      await AsyncStorage.setItem('token', result.data.token);
       await AsyncStorage.setItem('userToken', result.data.token);
       await AsyncStorage.setItem('user', JSON.stringify(result.data.user));
       if (result.data.user.gender) {
         await AsyncStorage.setItem('userGender', result.data.user.gender);
+      }
+      if (result.data.user.language) {
+        await AsyncStorage.setItem('userLanguage', result.data.user.language);
       }
       if (result.data.user.avatarIndex !== undefined) {
         await AsyncStorage.setItem('userAvatarIndex', result.data.user.avatarIndex.toString());
@@ -279,9 +284,11 @@ export default function LoginScreen() {
       } else {
         await AsyncStorage.removeItem('listenerStatus');
       }
-      
+
       setUserName(result.data.user.name);
       await AsyncStorage.setItem('showLoginOffers', 'true');
+      await AsyncStorage.setItem('pendingEmptyWalletSimOnLogin', 'true');
+      socketService.triggerLocalEvent('auth_session_changed');
       setShowWelcomePopup(true);
     } catch (error) {
       if (error.status === 404) {

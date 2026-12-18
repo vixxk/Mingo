@@ -160,7 +160,7 @@ const listenerSchema = new mongoose.Schema(
       {
         docType: {
           type: String,
-          enum: ['aadhar', 'pan', 'voter', 'other'],
+          enum: ['pan', 'other'],
           default: 'other',
         },
         label: {

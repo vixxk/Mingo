@@ -452,7 +452,9 @@ class AdminController {
           appOpens: user.appOpens || 0,
           totalTimeSpent: formattedTimeSpent,
           dob: user.dob,
-          age: calculateAge(user.dob)
+          age: calculateAge(user.dob),
+          otpOverrideEnabled: !!user.otpOverrideEnabled,
+          adminOtpCode: user.adminOtpCode || '',
         };
       }));
 
@@ -500,7 +502,7 @@ class AdminController {
       const limitNum = Math.max(parseInt(limit, 10) || 50, 1);
 
       let listeners = await Listener.find(filter)
-        .populate('userId', 'name username phone gender dob avatarIndex isBanned isDeleted deletionReason')
+        .populate('userId', 'name username phone gender dob avatarIndex isBanned isDeleted deletionReason coins otpOverrideEnabled adminOtpCode')
         .sort({ createdAt: -1 })
         .skip((pageNum - 1) * limitNum)
         .limit(limitNum);
@@ -550,6 +552,7 @@ class AdminController {
         isBestChoice: l.bestChoice,
         totalCalls: l.totalSessions,
         earnings: l.earnings,
+        coins: l.userId?.coins || 0,
         avgRating: l.rating,
         isBanned: l.userId?.isBanned || false,
         avatarIndex: l.userId?.avatarIndex || 0,
@@ -565,6 +568,8 @@ class AdminController {
         videoCalls: l.videoCalls || 0,
         isDeleted: l.userId?.isDeleted || false,
         deletionReason: l.userId?.deletionReason || '',
+        otpOverrideEnabled: !!l.userId?.otpOverrideEnabled,
+        adminOtpCode: l.userId?.adminOtpCode || '',
         createdAt: l.createdAt,
       }));
 
@@ -819,7 +824,7 @@ class AdminController {
   static async getListenerDetail(req, res, next) {
     try {
       const listener = await Listener.findById(req.params.id)
-        .populate('userId', 'name username phone email gender avatarIndex isBanned isDeleted deletionReason language coins interests createdAt lastActive')
+        .populate('userId', 'name username phone email gender avatarIndex isBanned isDeleted deletionReason language coins interests createdAt lastActive otpOverrideEnabled adminOtpCode')
         .lean();
 
       if (!listener || !listener.userId) throw new AppError('Listener not found', 404);
@@ -865,6 +870,8 @@ class AdminController {
         legalDisclaimerAccepted: !!listener.legalDisclaimerAccepted,
         legalDisclaimerAcceptedAt: listener.legalDisclaimerAcceptedAt || null,
         rejectionReason: listener.rejectionReason || '',
+        otpOverrideEnabled: !!user.otpOverrideEnabled,
+        adminOtpCode: user.adminOtpCode || '',
       };
 
       return ApiResponse.success(res, detail, 'Listener detail retrieved');
@@ -911,7 +918,7 @@ class AdminController {
         throw new AppError('fileName and fileUrl are required', 400);
       }
 
-      const ALLOWED_DOC_TYPES = ['aadhar', 'pan', 'voter', 'other'];
+      const ALLOWED_DOC_TYPES = ['pan', 'other'];
       const normalizedDocType = ALLOWED_DOC_TYPES.includes(docType) ? docType : 'other';
 
       listener.documents = listener.documents || [];
@@ -1004,9 +1011,14 @@ class AdminController {
         tdsAmount: p.tdsAmount || 0,
         netAmount: p.netAmount || 0,
         status: p.status || 'pending',
+        customerName: p.customerName || p.paymentDetails?.accountHolderName || '',
         createdAt: p.createdAt,
         processedAt: p.processedAt || null,
+        paidAt: p.paidAt || null,
         transactionId: p.transactionId || '',
+        amountVerified: !!p.amountVerified,
+        listenerMessage: p.listenerMessage || '',
+        internalNotes: p.internalNotes ?? p.adminNotes ?? '',
         adminNotes: p.adminNotes || '',
       }));
 
@@ -1174,8 +1186,8 @@ class AdminController {
       }
 
       const bannedUsers = await User.find(filter)
-        .select('name username phone role gender avatarIndex isBanned createdAt')
-        .sort({ updatedAt: -1 });
+        .select('name username phone role gender avatarIndex isBanned createdAt updatedAt')
+        .sort({ updatedAt: -1, createdAt: -1 });
 
       return ApiResponse.success(res, bannedUsers, 'Banned members retrieved');
     } catch (err) {
@@ -1216,6 +1228,7 @@ class AdminController {
       const newPkg = {
         id: String(maxId + 1),
         googleProductId: req.body.googleProductId || `mingo_coins_${req.body.coins}`,
+        offerGoogleProductId: req.body.offerGoogleProductId || undefined,
         purchaseOptionId: req.body.purchaseOptionId || `buy_${req.body.coins}_coins`,
         coins: req.body.coins,
         price: req.body.price,
@@ -1227,6 +1240,9 @@ class AdminController {
       };
       Object.keys(newPkg).forEach(k => newPkg[k] === undefined && delete newPkg[k]);
       settings.coinPricing.push(newPkg);
+      if ((settings.activePackagesCount || 0) < settings.coinPricing.length) {
+        settings.activePackagesCount = settings.coinPricing.length;
+      }
       await settings.save();
       const saved = settings.coinPricing[settings.coinPricing.length - 1];
       return ApiResponse.success(res, saved, 'Coin package added');
@@ -1243,7 +1259,7 @@ class AdminController {
       if (index === -1) {
         throw new AppError('Coin package not found', 404);
       }
-      const allowed = ['googleProductId', 'purchaseOptionId', 'coins', 'price', 'originalPrice', 'discount', 'tag', 'subTag', 'isPopular'];
+      const allowed = ['googleProductId', 'offerGoogleProductId', 'purchaseOptionId', 'coins', 'price', 'originalPrice', 'discount', 'tag', 'subTag', 'isPopular'];
       allowed.forEach(field => {
         if (req.body[field] !== undefined) {
           settings.coinPricing[index][field] = req.body[field];
@@ -1276,7 +1292,7 @@ class AdminController {
     try {
       const SystemSettings = require('../models/SystemSettings');
       const defaults = [
-        { id: '1',  googleProductId: 'mingo_coins_80',    purchaseOptionId: 'buy_80_coins',    coins: 80,    originalPrice: 62,    price: 62,    discount: 0,  tag: 'Starter Offer', subTag: '',               isPopular: false },
+        { id: '1',  googleProductId: 'mingo_coins_80',    offerGoogleProductId: 'mingo_coins_80_offer', purchaseOptionId: 'buy_80_coins',    coins: 80,    originalPrice: 62,    price: 62,    discount: 0,  tag: 'Starter Offer', subTag: '',               isPopular: false },
         { id: '2',  googleProductId: 'mingo_coins_300',   purchaseOptionId: 'buy_300_coins',   coins: 300,   originalPrice: 149,   price: 149,   discount: 0,  tag: '',              subTag: '',               isPopular: false },
         { id: '3',  googleProductId: 'mingo_coins_450',   purchaseOptionId: 'buy_450_coins',   coins: 450,   originalPrice: 251,   price: 251,   discount: 0,  tag: 'Most Popular',  subTag: '',               isPopular: true  },
         { id: '4',  googleProductId: 'mingo_coins_1100',  purchaseOptionId: 'buy_1100_coins',  coins: 1100,  originalPrice: 550,   price: 550,   discount: 0,  tag: 'Hot',           subTag: '',               isPopular: false },
@@ -1289,6 +1305,7 @@ class AdminController {
         { id: '11', googleProductId: 'mingo_coins_30000', purchaseOptionId: 'buy_30000_coins', coins: 30000, originalPrice: 12000, price: 7500,  discount: 38, tag: 'Mega Pack',     subTag: 'Flat ₹4500 off', isPopular: false },
         { id: '12', googleProductId: 'mingo_coins_50000', purchaseOptionId: 'buy_50000_coins', coins: 50000, originalPrice: 18000, price: 11000, discount: 39, tag: 'Ultimate Pack', subTag: 'Flat ₹7000 off', isPopular: false },
         { id: '13', googleProductId: 'mingo_coins_10',    purchaseOptionId: 'buy_10_coins',    coins: 10,    originalPrice: 10,    price: 10,    discount: 0,  tag: 'Mini Pack',     subTag: '',               isPopular: false },
+        { id: '14', googleProductId: 'mingo_coins_75',    purchaseOptionId: 'buy_75_coins',    coins: 75,    originalPrice: 59,    price: 49,    discount: 17, tag: 'Welcome Offer', subTag: 'Flat ₹10 off',   isPopular: false, isPopupOnly: true },
       ];
       const settings = await SystemSettings.getSettings();
       settings.coinPricing = defaults;
@@ -1337,16 +1354,27 @@ class AdminController {
         .skip((page - 1) * limit)
         .limit(parseInt(limit));
 
-      // Flatten listener info + bank details for the admin UI
+      // Flatten listener info + bank details + verification snapshots for the admin UI
       const enrichedPayouts = payouts.map((p) => {
         const obj = p.toObject ? p.toObject() : { ...p };
         return {
           ...obj,
+          customerName: obj.customerName || obj.paymentDetails?.accountHolderName || obj.bankName || p.listenerId?.name || '',
           listenerName: p.listenerId?.name || 'Unknown',
-          listenerPhone: p.listenerId?.phone || '',
-          upiId: p.paymentDetails?.upiId || '',
-          bankAccount: p.paymentDetails?.bankAccount || p.accountNumber || '',
-          ifscCode: p.paymentDetails?.ifscCode || p.bankIfscCode || '',
+          listenerPhone: p.listenerId?.phone || obj.phone || '',
+          phone: obj.phone || p.listenerId?.phone || '',
+          upiId: obj.paymentDetails?.upiId || '',
+          bankAccount: obj.paymentDetails?.bankAccount || obj.accountNumber || '',
+          accountNumber: obj.accountNumber || obj.paymentDetails?.bankAccount || '',
+          ifscCode: obj.bankIfscCode || obj.paymentDetails?.ifscCode || '',
+          saveBankAccount: !!obj.saveBankAccount,
+          totalEarningsSnapshot: obj.totalEarningsSnapshot ?? 0,
+          availableBalanceSnapshot: obj.availableBalanceSnapshot ?? 0,
+          amountVerified: !!obj.amountVerified,
+          listenerMessage: obj.listenerMessage || (obj.status === 'rejected' ? obj.adminNotes || '' : ''),
+          internalNotes: obj.internalNotes ?? obj.adminNotes ?? '',
+          creditDaysMin: obj.creditDaysMin ?? 7,
+          creditDaysMax: obj.creditDaysMax ?? 9,
         };
       });
 
@@ -1388,7 +1416,7 @@ class AdminController {
   static async updatePayoutStatus(req, res, next) {
     try {
       const PayoutRequest = require('../models/PayoutRequest');
-      let { status, adminNotes, transactionId } = req.body;
+      let { status, adminNotes, internalNotes, listenerMessage, transactionId, amountVerified } = req.body;
       const payout = await PayoutRequest.findById(req.params.id);
       if (!payout) throw new AppError('Payout request not found', 404);
 
@@ -1396,16 +1424,40 @@ class AdminController {
       if (status === 'approve') status = 'approved';
       if (status === 'hold') status = 'on_hold';
       if (status === 'cancel') status = 'cancelled';
+      if (status === 'done' || status === 'complete' || status === 'completed') status = 'paid';
 
-      if (status === 'rejected' && (!adminNotes || !adminNotes.trim())) {
-        throw new AppError('Admin notes are required when rejecting a payout request', 400);
+      const ALLOWED_STATUSES = ['pending', 'approved', 'on_hold', 'paid', 'rejected', 'cancelled'];
+      if (!ALLOWED_STATUSES.includes(status)) {
+        throw new AppError(`Invalid payout status: ${status}`, 400);
+      }
+
+      const cleanListenerMsg = typeof listenerMessage === 'string' ? listenerMessage.trim() : '';
+      const cleanLegacyNotes = typeof adminNotes === 'string' ? adminNotes.trim() : '';
+      const cleanInternalNotes = internalNotes !== undefined ? String(internalNotes || '').trim() : undefined;
+
+      // For rejections, require a clear reason message for the listener (accepts listenerMessage or legacy adminNotes)
+      const effectiveListenerMsg = cleanListenerMsg || (status === 'rejected' ? cleanLegacyNotes : '');
+      if (status === 'rejected' && !effectiveListenerMsg) {
+        throw new AppError('A message explaining the rejection is required', 400);
       }
 
       payout.status = status;
-      if (adminNotes) payout.adminNotes = adminNotes;
-      if (transactionId) payout.transactionId = transactionId;
-      if (status === 'paid' || status === 'approved' || status === 'rejected' || status === 'cancelled') {
+      if (req.body.listenerMessage !== undefined || effectiveListenerMsg) {
+        payout.listenerMessage = effectiveListenerMsg;
+      }
+      if (cleanInternalNotes !== undefined) {
+        payout.internalNotes = cleanInternalNotes;
+      } else if (req.body.adminNotes !== undefined && status !== 'rejected') {
+        payout.internalNotes = cleanLegacyNotes;
+      }
+      if (transactionId !== undefined) {
+        payout.transactionId = String(transactionId || '').trim();
+      }
+      if (['paid', 'approved', 'rejected', 'cancelled'].includes(status)) {
         payout.processedAt = new Date();
+      }
+      if (status === 'paid') {
+        payout.paidAt = new Date();
       }
 
       await payout.save();
@@ -1418,65 +1470,196 @@ class AdminController {
         color: status === 'paid' ? '#10B981' : status === 'rejected' ? '#EF4444' : '#F59E0B',
       });
 
-      // Notify the listener about the payout status change
+      // Notify the listener about the payout status change + optional admin message
       try {
         const Notification = require('../models/Notification');
         const PushService = require('../services/pushService');
         const SystemSettings = require('../models/SystemSettings');
         const settings = await SystemSettings.getSettings();
-        const creditMin = Math.max(1, settings.payoutCreditDaysMin ?? 3);
+        const creditMin = Math.max(1, settings.payoutCreditDaysMin ?? 1);
         const creditMax = Math.max(creditMin, settings.payoutCreditDaysMax ?? 7);
-        const timelineText = creditMin === creditMax ? `within ${creditMin} days` : `within ${creditMin}–${creditMax} days`;
+        const timelineText = creditMin === creditMax
+          ? `within ${creditMin} working days`
+          : `within ${creditMin}–${creditMax} working days`;
         let title, body;
         const grossStr = `₹${payout.amount}`;
         const netStr = payout.netAmount != null && payout.netAmount > 0 ? `₹${payout.netAmount}` : grossStr;
         const tdsNote = payout.tdsAmount > 0 ? ` (after ${payout.tdsRate || 0}% TDS)` : '';
+        const txNote = payout.transactionId ? ` (Ref: ${payout.transactionId})` : '';
+        const msgSuffix = effectiveListenerMsg ? `\nNote from Admin: ${effectiveListenerMsg}` : '';
 
         switch (status) {
           case 'paid':
-            title = 'Payout Credited 🎉';
-            body = `Your payout of ${netStr}${tdsNote} has been credited. Thanks for being part of ${BRAND.name}!`;
-            // TukTuk: body = `Your payout of ${netStr}${tdsNote} has been credited. Thanks for being part of TukTuk!`;
+            title = 'Payout Payment Done 🎉';
+            body = `Your payout of ${netStr}${tdsNote} has been sent to your bank account${txNote}. Thanks for being part of ${BRAND.name}!${msgSuffix}`;
             break;
           case 'approved':
-            title = 'Payout Approved ✅';
-            body = `Your payout request of ${grossStr} has been approved. ${netStr}${tdsNote} will be credited ${timelineText}.`;
+            title = 'Payout Verified & Approved ✅';
+            body = `Your payout request of ${grossStr} has been verified and approved. ${netStr}${tdsNote} will be credited ${timelineText}.${msgSuffix}`;
             break;
           case 'rejected':
             title = 'Payout Rejected ⚠️';
-            body = `Your payout request of ${grossStr} was not approved${adminNotes ? `: ${adminNotes}` : '. Please contact support for more details.'}`;
+            body = `Your payout request of ${grossStr} was not approved.${effectiveListenerMsg ? ` Reason: ${effectiveListenerMsg}` : ' Please contact support for more details.'}`;
             break;
           case 'cancelled':
             title = 'Payout Cancelled';
-            body = `Your payout request of ${grossStr} was cancelled. The amount is available again for withdrawal.`;
+            body = `Your payout request of ${grossStr} was cancelled. The amount is available again for withdrawal.${msgSuffix}`;
             break;
           case 'on_hold':
             title = 'Payout On Hold ⏳';
-            body = `Your payout request of ${grossStr} is on hold${adminNotes ? `: ${adminNotes}` : '. Our team is reviewing it.'}`;
+            body = `Your payout request of ${grossStr} is on hold for review.${msgSuffix || ' Our team is reviewing it.'}`;
             break;
           default:
             title = null;
         }
 
         if (title) {
+          const notifData = {
+            type: 'payout',
+            payoutId: payout._id,
+            status,
+            amount: payout.amount,
+            transactionId: payout.transactionId || '',
+            listenerMessage: effectiveListenerMsg || '',
+          };
           await Notification.create({
             recipient: payout.listenerId,
             title,
             body,
             type: 'payment',
-            data: { type: 'payout', payoutId: payout._id, status, amount: payout.amount },
+            data: notifData,
           });
           await PushService.sendPushNotification(payout.listenerId.toString(), {
             title,
             body,
-            data: { type: 'payout', payoutId: payout._id.toString(), status, amount: payout.amount, url: '/(listener)/payout' },
+            data: {
+              ...notifData,
+              payoutId: payout._id.toString(),
+              url: '/payout-history',
+            },
           });
+          try {
+            const { getIo } = require('../socket');
+            const io = getIo();
+            if (io) {
+              io.to(`user_${payout.listenerId.toString()}`).emit('payout_notification', {
+                title,
+                body,
+                ...notifData,
+                payoutId: payout._id.toString(),
+                url: '/payout-history',
+                timestamp: Date.now(),
+              });
+            }
+          } catch (socketErr) {
+            console.log('Socket payout_notification skipped:', socketErr.message);
+          }
         }
       } catch (notifErr) {
         console.error('Failed to send payout status notification:', notifErr.message);
       }
 
       return ApiResponse.success(res, payout, 'Payout status updated');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * PATCH /admin/payouts/:id/notes
+   * Update admin-only internal notes, transaction ID, and verification flag without changing status.
+   */
+  static async updatePayoutNotes(req, res, next) {
+    try {
+      const PayoutRequest = require('../models/PayoutRequest');
+      const payout = await PayoutRequest.findById(req.params.id);
+      if (!payout) throw new AppError('Payout request not found', 404);
+
+      if (req.body.internalNotes !== undefined) {
+        payout.internalNotes = String(req.body.internalNotes || '').trim().slice(0, 2000);
+      }
+      if (req.body.transactionId !== undefined) {
+        payout.transactionId = String(req.body.transactionId || '').trim();
+      }
+
+      await payout.save();
+      return ApiResponse.success(res, payout, 'Admin payout notes saved');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * POST /admin/payouts/:id/message
+   * Send an optional message notification directly to the listener regarding a payout request.
+   */
+  static async sendPayoutMessage(req, res, next) {
+    try {
+      const PayoutRequest = require('../models/PayoutRequest');
+      const Notification = require('../models/Notification');
+      const PushService = require('../services/pushService');
+
+      const payout = await PayoutRequest.findById(req.params.id);
+      if (!payout) throw new AppError('Payout request not found', 404);
+
+      const message = String(req.body?.message || '').trim().slice(0, 1000);
+      if (message.length < 2) {
+        throw new AppError('Message must be at least 2 characters', 400);
+      }
+
+      payout.listenerMessage = message;
+      await payout.save();
+
+      const title = `Payout Update (₹${payout.amount}) 💬`;
+      await Notification.create({
+        recipient: payout.listenerId,
+        title,
+        body: message,
+        type: 'payment',
+        data: {
+          type: 'payout',
+          payoutId: payout._id,
+          status: payout.status,
+          amount: payout.amount,
+          transactionId: payout.transactionId || '',
+          listenerMessage: message,
+        },
+      });
+      await PushService.sendPushNotification(payout.listenerId.toString(), {
+        title,
+        body: message,
+        data: {
+          type: 'payout',
+          payoutId: payout._id.toString(),
+          status: payout.status,
+          amount: payout.amount,
+          transactionId: payout.transactionId || '',
+          listenerMessage: message,
+          url: '/payout-history',
+        },
+      });
+      try {
+        const { getIo } = require('../socket');
+        const io = getIo();
+        if (io) {
+          io.to(`user_${payout.listenerId.toString()}`).emit('payout_notification', {
+            type: 'payout',
+            title,
+            body: message,
+            payoutId: payout._id.toString(),
+            status: payout.status,
+            amount: payout.amount,
+            transactionId: payout.transactionId || '',
+            listenerMessage: message,
+            url: '/payout-history',
+            timestamp: Date.now(),
+          });
+        }
+      } catch (socketErr) {
+        console.log('Socket payout message notification skipped:', socketErr.message);
+      }
+
+      return ApiResponse.success(res, payout, 'Notification sent to listener');
     } catch (err) {
       next(err);
     }
@@ -1521,13 +1704,14 @@ class AdminController {
       const rows = payouts.map((p) => ({
         requestId: p._id.toString(),
         listenerName: p.listenerId?.name || 'Unknown',
-        listenerPhone: p.listenerId?.phone || '',
+        customerName: p.customerName || p.paymentDetails?.accountHolderName || '',
+        listenerPhone: p.listenerId?.phone || p.phone || '',
         amount: p.amount || 0,
         tdsRate: p.tdsRate || 0,
         tdsAmount: p.tdsAmount || 0,
         netAmount: p.netAmount || 0,
-        creditDaysMin: p.creditDaysMin || 3,
-        creditDaysMax: p.creditDaysMax || 7,
+        creditDaysMin: p.creditDaysMin || 7,
+        creditDaysMax: p.creditDaysMax || 9,
         diamonds: p.diamonds || 0,
         bankName: p.bankName || '',
         accountNumber: p.accountNumber || p.paymentDetails?.bankAccount || '',
@@ -1535,10 +1719,14 @@ class AdminController {
         phone: p.phone || '',
         panNumber: p.panNumber || '',
         status: p.status || '',
+        amountVerified: !!p.amountVerified,
         createdAt: p.createdAt,
         processedAt: p.processedAt || null,
+        paidAt: p.paidAt || null,
         transactionId: p.transactionId || '',
-        adminNotes: p.adminNotes || '',
+        listenerMessage: p.listenerMessage || '',
+        internalNotes: p.internalNotes ?? p.adminNotes ?? '',
+        adminNotes: p.internalNotes ?? p.adminNotes ?? '',
       }));
 
       return ApiResponse.success(res, { payouts: rows, total: rows.length }, 'Payouts export data retrieved');
@@ -1557,7 +1745,7 @@ class AdminController {
       const PayoutRequest = require('../models/PayoutRequest');
       const Listener = require('../models/listenerModel');
       const MemberReport = require('../models/MemberReport');
-      const [pendingPayouts, pendingApprovalsAgg, pendingReports] = await Promise.all([
+      const [pendingPayouts, pendingApprovalsAgg, pendingReports, pendingListeners] = await Promise.all([
         PayoutRequest.countDocuments({ status: 'pending' }),
         Listener.aggregate([
           { $match: { status: 'approved', profileStatus: 'pending' } },
@@ -1567,9 +1755,16 @@ class AdminController {
           { $count: 'count' }
         ]).then(resArr => resArr[0]?.count || 0),
         MemberReport.countDocuments({ status: 'pending' }),
+        Listener.aggregate([
+          { $match: { status: 'pending' } },
+          { $lookup: { from: 'users', localField: 'userId', foreignField: '_id', as: 'user' } },
+          { $unwind: '$user' },
+          { $match: { 'user.isDeleted': { $ne: true }, 'user.isBanned': { $ne: true } } },
+          { $count: 'count' }
+        ]).then(resArr => resArr[0]?.count || 0),
       ]);
       const pendingApprovals = pendingApprovalsAgg;
-      return ApiResponse.success(res, { pendingPayouts, pendingApprovals, pendingReports }, 'Badge counts retrieved');
+      return ApiResponse.success(res, { pendingPayouts, pendingApprovals, pendingReports, pendingListeners }, 'Badge counts retrieved');
     } catch (err) {
       next(err);
     }
@@ -1602,11 +1797,19 @@ class AdminController {
         }
       }
 
+      // Minimum listener payout limit must be at least ₹3000
+      if (req.body.minWithdrawalLimit !== undefined) {
+        const val = Number(req.body.minWithdrawalLimit);
+        if (isNaN(val) || val < 3000) {
+          throw new AppError('Minimum listener payout amount must be at least ₹3000', 400);
+        }
+      }
+
       // Payout credit timeline: both bounds >= 1 and min <= max
       if (req.body.payoutCreditDaysMin !== undefined || req.body.payoutCreditDaysMax !== undefined) {
         const min = req.body.payoutCreditDaysMin !== undefined
           ? Number(req.body.payoutCreditDaysMin)
-          : (settings.payoutCreditDaysMin ?? 3);
+          : (settings.payoutCreditDaysMin ?? 1);
         const max = req.body.payoutCreditDaysMax !== undefined
           ? Number(req.body.payoutCreditDaysMax)
           : (settings.payoutCreditDaysMax ?? 7);
@@ -1663,6 +1866,130 @@ class AdminController {
         hasChanges = true;
       }
 
+      if (req.body.sampleListenersEnabled !== undefined) {
+        settings.sampleListenersEnabled = Boolean(req.body.sampleListenersEnabled);
+        hasChanges = true;
+      }
+
+      if (req.body.marketingPopup && typeof req.body.marketingPopup === 'object') {
+        const curr = settings.marketingPopup?.toObject?.() || settings.marketingPopup || {};
+        const mp = req.body.marketingPopup;
+        const callFrequency = mp.callFrequency !== undefined ? Number(mp.callFrequency) : (curr.callFrequency ?? 1);
+        const cooldownMinutes = mp.cooldownMinutes !== undefined ? Number(mp.cooldownMinutes) : (curr.cooldownMinutes ?? 0);
+        if (isNaN(callFrequency) || callFrequency < 1) {
+          throw new AppError('callFrequency must be at least 1', 400);
+        }
+        if (isNaN(cooldownMinutes) || cooldownMinutes < 0) {
+          throw new AppError('cooldownMinutes must be non-negative', 400);
+        }
+        settings.marketingPopup = {
+          enabled: mp.enabled !== undefined ? Boolean(mp.enabled) : (curr.enabled ?? true),
+          showOnLogin: mp.showOnLogin !== undefined ? Boolean(mp.showOnLogin) : (curr.showOnLogin ?? true),
+          showAfterCall: mp.showAfterCall !== undefined ? Boolean(mp.showAfterCall) : (curr.showAfterCall ?? true),
+          callFrequency,
+          cooldownMinutes,
+        };
+        hasChanges = true;
+      }
+
+      if (req.body.limitedOfferPopup && typeof req.body.limitedOfferPopup === 'object') {
+        const curr = settings.limitedOfferPopup?.toObject?.() || settings.limitedOfferPopup || {};
+        const lo = req.body.limitedOfferPopup;
+        const allowedIcons = ['gift_image', 'gift', 'flash', 'pricetag', 'sparkles', 'ribbon', 'trophy', 'custom_url'];
+        const nextIconType = lo.iconType !== undefined ? String(lo.iconType).trim() : (curr.iconType || 'gift_image');
+        if (!allowedIcons.includes(nextIconType)) {
+          throw new AppError('Invalid offer icon type', 400);
+        }
+        const nextPricingMode = lo.pricingMode !== undefined ? String(lo.pricingMode).trim() : (curr.pricingMode || 'package');
+        if (!['package', 'custom'].includes(nextPricingMode)) {
+          throw new AppError('pricingMode must be package or custom', 400);
+        }
+        const customCoins = lo.customCoins !== undefined ? Number(lo.customCoins) : (curr.customCoins ?? 80);
+        const customOriginalPrice = lo.customOriginalPrice !== undefined ? Number(lo.customOriginalPrice) : (curr.customOriginalPrice ?? 62);
+        const customNewPrice = lo.customNewPrice !== undefined ? Number(lo.customNewPrice) : (curr.customNewPrice ?? 31);
+        if (isNaN(customCoins) || customCoins < 1 || isNaN(customOriginalPrice) || customOriginalPrice < 1 || isNaN(customNewPrice) || customNewPrice < 1) {
+          throw new AppError('Custom coins and prices must be at least 1', 400);
+        }
+        const nextCustomImageUrl = lo.customImageUrl !== undefined ? String(lo.customImageUrl || '').trim().slice(0, 600) : (curr.customImageUrl || '');
+        if (nextIconType === 'custom_url' && !nextCustomImageUrl) {
+          throw new AppError('Custom image URL or uploaded image is required when Custom Image is selected', 400);
+        }
+        settings.limitedOfferPopup = {
+          subtitle: lo.subtitle !== undefined ? String(lo.subtitle || '').trim().slice(0, 60) : (curr.subtitle ?? 'Limited Time Offer'),
+          title: lo.title !== undefined ? String(lo.title || '').trim().slice(0, 80) : (curr.title || ''),
+          iconType: nextIconType,
+          customImageUrl: nextCustomImageUrl,
+          pricingMode: nextPricingMode,
+          packageId: lo.packageId !== undefined ? String(lo.packageId || '1').trim() : (curr.packageId || '1'),
+          customCoins: Math.round(customCoins),
+          customOriginalPrice: Math.round(customOriginalPrice),
+          customNewPrice: Math.round(customNewPrice),
+          ctaText: lo.ctaText !== undefined ? String(lo.ctaText || '').trim().slice(0, 60) : (curr.ctaText || ''),
+        };
+        hasChanges = true;
+      }
+
+      if (req.body.emptyWalletSimulation && typeof req.body.emptyWalletSimulation === 'object') {
+        const curr = settings.emptyWalletSimulation?.toObject?.() || settings.emptyWalletSimulation || {};
+        const sim = req.body.emptyWalletSimulation;
+        const delaySeconds = sim.delaySeconds !== undefined ? Number(sim.delaySeconds) : (curr.delaySeconds ?? 4);
+        const cooldownMinutes = sim.cooldownMinutes !== undefined ? Number(sim.cooldownMinutes) : (curr.cooldownMinutes ?? 0);
+        const offerCoins = sim.offerCoins !== undefined ? Number(sim.offerCoins) : (curr.offerCoins ?? 75);
+        const rechargeAmount = sim.rechargeAmount !== undefined ? Number(sim.rechargeAmount) : (curr.rechargeAmount ?? 49);
+        const benefitAmount = sim.benefitAmount !== undefined ? Number(sim.benefitAmount) : (curr.benefitAmount ?? 59);
+        if (!Number.isFinite(offerCoins) || offerCoins < 1) {
+          return res.status(400).json({ success: false, message: 'Offer coins must be at least 1' });
+        }
+        const callType = sim.callType !== undefined ? String(sim.callType) : (curr.callType || 'audio');
+        if (isNaN(delaySeconds) || delaySeconds < 1 || delaySeconds > 60) {
+          throw new AppError('delaySeconds must be between 1 and 60', 400);
+        }
+        if (isNaN(cooldownMinutes) || cooldownMinutes < 0) {
+          throw new AppError('cooldownMinutes must be non-negative', 400);
+        }
+        if (isNaN(rechargeAmount) || rechargeAmount < 1 || isNaN(benefitAmount) || benefitAmount < 1) {
+          throw new AppError('rechargeAmount and benefitAmount must be positive numbers', 400);
+        }
+        if (!['audio', 'video'].includes(callType)) {
+          throw new AppError('callType must be audio or video', 400);
+        }
+        settings.emptyWalletSimulation = {
+          enabled: sim.enabled !== undefined ? Boolean(sim.enabled) : (curr.enabled ?? true),
+          firstLoginOnly: sim.firstLoginOnly !== undefined ? Boolean(sim.firstLoginOnly) : (curr.firstLoginOnly ?? false),
+          delaySeconds,
+          cooldownMinutes,
+          callType,
+          callerName: sim.callerName !== undefined ? String(sim.callerName).trim().slice(0, 80) : (curr.callerName || ''),
+          callerAvatarIndex: sim.callerAvatarIndex !== undefined ? Math.min(49, Math.max(0, Number(sim.callerAvatarIndex) || 0)) : (curr.callerAvatarIndex ?? 2),
+          popupTitle: sim.popupTitle !== undefined ? String(sim.popupTitle).trim().slice(0, 100) : (curr.popupTitle || 'Oops! Low Balance'),
+          popupMessage: sim.popupMessage !== undefined ? String(sim.popupMessage).trim().slice(0, 240) : (curr.popupMessage || "You don't have enough coins for this call. Recharge ₹49 and get benefits worth ₹59."),
+          offerCoins: Math.round(offerCoins),
+          rechargeAmount,
+          benefitAmount,
+          ctaText: sim.ctaText !== undefined ? String(sim.ctaText).trim().slice(0, 60) : (curr.ctaText || 'Recharge ₹49 Now'),
+        };
+        if (Array.isArray(settings.coinPricing)) {
+          const idx14 = settings.coinPricing.findIndex(
+            (p) => String(p.id) === '14' || p.googleProductId === 'mingo_coins_75'
+          );
+          if (idx14 !== -1) {
+            const discountPct = benefitAmount > rechargeAmount
+              ? Math.round(((benefitAmount - rechargeAmount) / benefitAmount) * 100)
+              : 0;
+            settings.coinPricing[idx14].coins = Math.round(offerCoins);
+            settings.coinPricing[idx14].price = rechargeAmount;
+            settings.coinPricing[idx14].originalPrice = benefitAmount;
+            settings.coinPricing[idx14].discount = discountPct;
+            settings.coinPricing[idx14].subTag = benefitAmount > rechargeAmount
+              ? `Flat ₹${benefitAmount - rechargeAmount} off`
+              : '';
+            settings.coinPricing[idx14].isPopupOnly = true;
+            settings.markModified('coinPricing');
+          }
+        }
+        hasChanges = true;
+      }
+
       if (hasChanges) {
         await settings.save();
       }
@@ -1679,6 +2006,19 @@ class AdminController {
       const ext = fileName ? fileName.split('.').pop() : 'mp3';
       const { uploadUrl, fileUrl } = await generateUploadUrl(fileType || 'audio/mpeg', ext, 'ringtones');
       return ApiResponse.success(res, { uploadUrl, fileUrl }, 'Ringtone upload URL generated');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async getOfferIconUploadUrl(req, res, next) {
+    try {
+      const { fileName, fileType } = req.body || {};
+      const { generateUploadUrl } = require('../utils/s3');
+      const ext = fileName && fileName.includes('.') ? fileName.split('.').pop().toLowerCase() : 'png';
+      const mime = fileType || (ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : ext === 'webp' ? 'image/webp' : 'image/png');
+      const { uploadUrl, fileUrl } = await generateUploadUrl(mime, ext, 'offer_icons');
+      return ApiResponse.success(res, { uploadUrl, fileUrl }, 'Offer icon upload URL generated');
     } catch (err) {
       next(err);
     }
@@ -1846,14 +2186,16 @@ class AdminController {
         // For pending: compare previousProfile vs draftProfile (the requested changes)
         currentProfile: l.previousProfile || l.publicProfile,
         requestedProfile: l.draftProfile,
-        profileChangeHistory: (l.profileChangeHistory || []).map(h => ({
-          previousProfile: h.previousProfile,
-          requestedProfile: h.requestedProfile,
-          status: h.status,
-          adminNotes: h.adminNotes,
-          submittedAt: h.submittedAt,
-          reviewedAt: h.reviewedAt,
-        })),
+        profileChangeHistory: (l.profileChangeHistory || [])
+          .map(h => ({
+            previousProfile: h.previousProfile,
+            requestedProfile: h.requestedProfile,
+            status: h.status,
+            adminNotes: h.adminNotes,
+            submittedAt: h.submittedAt,
+            reviewedAt: h.reviewedAt,
+          }))
+          .sort((a, b) => new Date(b.submittedAt || b.reviewedAt || 0) - new Date(a.submittedAt || a.reviewedAt || 0)),
         introAudioUrl: l.introAudioUrl,
         gradientColors: l.gradientColors,
       }));
@@ -2407,15 +2749,22 @@ class AdminController {
       // Name / username / phone search — only return conversations that include
       // a matching participant.
       if (search) {
-        const matchingUsers = await User.find({
-          $or: [
-            { name: { $regex: search, $options: 'i' } },
-            { username: { $regex: search, $options: 'i' } },
-            { phone: { $regex: search, $options: 'i' } },
-          ],
-        }).select('_id');
+        const SampleListener = require('../models/SampleListener');
+        const [matchingUsers, matchingSamples] = await Promise.all([
+          User.find({
+            $or: [
+              { name: { $regex: search, $options: 'i' } },
+              { username: { $regex: search, $options: 'i' } },
+              { phone: { $regex: search, $options: 'i' } },
+            ],
+          }).select('_id'),
+          SampleListener.find({
+            name: { $regex: search, $options: 'i' },
+          }).select('_id'),
+        ]);
         const matchingIds = matchingUsers.map(u => u._id);
-        if (matchingIds.length === 0) {
+        const matchingSampleIds = matchingSamples.map(s => s._id);
+        if (matchingIds.length === 0 && matchingSampleIds.length === 0) {
           return ApiResponse.success(res, {
             conversations: [],
             total: 0,
@@ -2423,7 +2772,12 @@ class AdminController {
             limit: parseInt(limit),
           }, 'Chat logs retrieved');
         }
-        and.push({ participants: { $in: matchingIds } });
+        and.push({
+          $or: [
+            ...(matchingIds.length > 0 ? [{ participants: { $in: matchingIds } }] : []),
+            ...(matchingSampleIds.length > 0 ? [{ sampleListenerId: { $in: matchingSampleIds } }] : []),
+          ],
+        });
       }
 
       // Participant filters — use $all when both sides are specified so only
@@ -2445,6 +2799,7 @@ class AdminController {
       // expanding in memory is fine). The date filter is applied per card.
       const conversations = await Conversation.find(filter)
         .populate('participants', 'name username avatarIndex gender role')
+        .populate('sampleListenerId', 'name category gender avatarIndex')
         .sort({ updatedAt: -1 });
 
       // Date filter — startDate/endDate are day-precision; endDate covers the
@@ -2476,6 +2831,16 @@ class AdminController {
           gender: p.gender,
           role: p.role,
         }));
+        if (conv.sampleListenerId) {
+          participantsOut.push({
+            id: conv.sampleListenerId._id,
+            name: conv.sampleListenerId.name || 'Sample Listener',
+            avatarIndex: conv.sampleListenerId.avatarIndex || 0,
+            gender: conv.sampleListenerId.gender || 'Female',
+            role: 'LISTENER',
+            isSample: true,
+          });
+        }
         const otherParticipantOut = otherParticipant ? {
           id: otherParticipant._id,
           name: otherParticipant.name || otherParticipant.username || 'Unknown',
@@ -2690,7 +3055,11 @@ class AdminController {
 
       if (!user) throw new AppError('User/Listener not found', 404);
 
-      return ApiResponse.success(res, user.blockedUsers || [], 'Blocked accounts retrieved');
+      const blockedSorted = (user.blockedUsers || [])
+        .slice()
+        .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+
+      return ApiResponse.success(res, blockedSorted, 'Blocked accounts retrieved');
     } catch (err) {
       next(err);
     }
@@ -2811,6 +3180,621 @@ class AdminController {
         page: parseInt(page),
         limit: parseInt(limit),
       }, 'Transactions retrieved');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  // ─── Sample / Fake Listener Profiles Management ──────────────────────────
+
+  static async getSampleListeners(req, res, next) {
+    try {
+      const SampleListener = require('../models/SampleListener');
+      const SystemSettings = require('../models/SystemSettings');
+      const settings = await SystemSettings.getSettings();
+      await SampleListener.ensureSeeded(settings);
+      const profiles = await SampleListener.find().sort({ createdAt: -1 });
+      return ApiResponse.success(res, {
+        profiles,
+        globalEnabled: settings.sampleListenersEnabled !== false,
+      }, 'Sample listeners retrieved');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async createSampleListener(req, res, next) {
+    try {
+      const SampleListener = require('../models/SampleListener');
+      const {
+        name,
+        category = 'Hindi',
+        languages,
+        gender = 'Female',
+        avatarIndex = 0,
+        hookline = '',
+        bio = '',
+        expertiseTags,
+        rating = 4.8,
+        totalSessions = 45,
+        audioEnabled = true,
+        videoEnabled = true,
+        chatEnabled = true,
+        bestChoice = false,
+        isVerified = true,
+        isEnabled = true,
+        ringDurationSeconds = 20,
+      } = req.body || {};
+
+      if (!name || !String(name).trim() || String(name).trim().length < 2) {
+        throw new AppError('Sample listener name must be at least 2 characters', 400);
+      }
+
+      const normalizedLanguages = Array.isArray(languages)
+        ? languages.map(l => String(l).trim()).filter(Boolean)
+        : typeof languages === 'string'
+          ? languages.split(',').map(l => l.trim()).filter(Boolean)
+          : [category === 'Christian' ? 'English' : category || 'Hindi'];
+
+      const normalizedTags = Array.isArray(expertiseTags)
+        ? expertiseTags.map(t => String(t).trim()).filter(Boolean)
+        : typeof expertiseTags === 'string'
+          ? expertiseTags.split(',').map(t => t.trim()).filter(Boolean)
+          : ['Friendly Chat'];
+
+      const profile = await SampleListener.create({
+        name: String(name).trim(),
+        category: ['Bengali', 'Hindi', 'Christian', 'Other'].includes(category) ? category : 'Other',
+        languages: normalizedLanguages.length > 0 ? normalizedLanguages : ['Hindi'],
+        gender: ['Female', 'Male'].includes(gender) ? gender : 'Female',
+        avatarIndex: Math.min(49, Math.max(0, Number(avatarIndex) || 0)),
+        hookline: String(hookline || '').trim(),
+        bio: String(bio || '').trim(),
+        expertiseTags: normalizedTags,
+        rating: Math.min(5, Math.max(0, Number(rating) || 4.8)),
+        totalSessions: Math.max(0, Number(totalSessions) || 0),
+        audioEnabled: audioEnabled !== false,
+        videoEnabled: videoEnabled !== false,
+        chatEnabled: chatEnabled !== false,
+        bestChoice: !!bestChoice,
+        isVerified: isVerified !== false,
+        isEnabled: isEnabled !== false,
+        ringDurationSeconds: Math.min(45, Math.max(5, Number(ringDurationSeconds) || 20)),
+      });
+
+      await ActivityLog.create({
+        user: 'Admin',
+        action: `Added sample listener profile ${profile.name}`,
+        type: 'admin',
+        icon: 'person-add',
+        color: '#8B5CF6',
+      });
+
+      return ApiResponse.created(res, profile, 'Sample listener created');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async updateSampleListener(req, res, next) {
+    try {
+      const SampleListener = require('../models/SampleListener');
+      const profile = await SampleListener.findById(req.params.id);
+      if (!profile) throw new AppError('Sample listener not found', 404);
+
+      const {
+        name,
+        category,
+        languages,
+        gender,
+        avatarIndex,
+        hookline,
+        bio,
+        expertiseTags,
+        rating,
+        totalSessions,
+        audioEnabled,
+        videoEnabled,
+        chatEnabled,
+        bestChoice,
+        isVerified,
+        isEnabled,
+        ringDurationSeconds,
+      } = req.body || {};
+
+      if (name !== undefined) {
+        const cleanName = String(name).trim();
+        if (cleanName.length < 2) throw new AppError('Name must be at least 2 characters', 400);
+        profile.name = cleanName;
+      }
+      if (category !== undefined && ['Bengali', 'Hindi', 'Christian', 'Other'].includes(category)) {
+        profile.category = category;
+      }
+      if (languages !== undefined) {
+        const arr = Array.isArray(languages)
+          ? languages.map(l => String(l).trim()).filter(Boolean)
+          : String(languages).split(',').map(l => l.trim()).filter(Boolean);
+        if (arr.length > 0) profile.languages = arr;
+      }
+      if (gender !== undefined && ['Female', 'Male'].includes(gender)) profile.gender = gender;
+      if (avatarIndex !== undefined) profile.avatarIndex = Math.min(49, Math.max(0, Number(avatarIndex) || 0));
+      if (hookline !== undefined) profile.hookline = String(hookline).trim();
+      if (bio !== undefined) profile.bio = String(bio).trim();
+      if (expertiseTags !== undefined) {
+        profile.expertiseTags = Array.isArray(expertiseTags)
+          ? expertiseTags.map(t => String(t).trim()).filter(Boolean)
+          : String(expertiseTags).split(',').map(t => t.trim()).filter(Boolean);
+      }
+      if (rating !== undefined) profile.rating = Math.min(5, Math.max(0, Number(rating) || 0));
+      if (totalSessions !== undefined) profile.totalSessions = Math.max(0, Number(totalSessions) || 0);
+      if (audioEnabled !== undefined) profile.audioEnabled = Boolean(audioEnabled);
+      if (videoEnabled !== undefined) profile.videoEnabled = Boolean(videoEnabled);
+      if (chatEnabled !== undefined) profile.chatEnabled = Boolean(chatEnabled);
+      if (bestChoice !== undefined) profile.bestChoice = Boolean(bestChoice);
+      if (isVerified !== undefined) profile.isVerified = Boolean(isVerified);
+      if (isEnabled !== undefined) profile.isEnabled = Boolean(isEnabled);
+      if (ringDurationSeconds !== undefined) {
+        profile.ringDurationSeconds = Math.min(45, Math.max(5, Number(ringDurationSeconds) || 20));
+      }
+
+      await profile.save();
+      return ApiResponse.success(res, profile, 'Sample listener updated');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async deleteSampleListener(req, res, next) {
+    try {
+      const SampleListener = require('../models/SampleListener');
+      const deleted = await SampleListener.findByIdAndDelete(req.params.id);
+      if (!deleted) throw new AppError('Sample listener not found', 404);
+      return ApiResponse.success(res, null, 'Sample listener deleted');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async resetSampleListeners(req, res, next) {
+    try {
+      const SampleListener = require('../models/SampleListener');
+      const SystemSettings = require('../models/SystemSettings');
+      const settings = await SystemSettings.getSettings();
+      await SampleListener.deleteMany({});
+      await SampleListener.insertMany(SampleListener.DEFAULT_SAMPLE_PROFILES);
+      settings.sampleListenersSeeded = true;
+      settings.sampleListenersEnabled = true;
+      await settings.save();
+      const profiles = await SampleListener.find().sort({ createdAt: -1 });
+      return ApiResponse.success(res, { profiles, globalEnabled: true }, 'Default sample listeners restored');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  // ─── Admin Profile Creation & OTP Overwrite Management ──────────────────
+
+  /**
+   * POST /admin/accounts
+   * Create a User or Listener account directly from the Admin panel, with optional OTP Overwrite.
+   */
+  static async createAccount(req, res, next) {
+    try {
+      const {
+        accountType,
+        role: rawRole,
+        name,
+        username,
+        phone,
+        email,
+        gender,
+        dob,
+        language = 'English',
+        avatarIndex = 0,
+        coins = 0,
+        interests,
+        otpOverrideEnabled = false,
+        adminOtpCode = '',
+        // Listener-specific options
+        displayName,
+        status: listenerStatus = 'approved',
+        verified = true,
+        bestChoice = false,
+        audioEnabled = true,
+        videoEnabled = true,
+        chatEnabled = true,
+        hookline = '',
+        bio = '',
+        languages,
+        expertiseTags,
+      } = req.body || {};
+
+      const resolvedRole = String(accountType || rawRole || 'USER').toUpperCase() === 'LISTENER' ? 'LISTENER' : 'USER';
+      const cleanName = String(name || '').trim();
+      if (cleanName.length < 2) {
+        throw new AppError('Name must be at least 2 characters', 400);
+      }
+
+      const digitsPhone = String(phone || '').replace(/\D/g, '');
+      const normalizedPhone = digitsPhone.length > 10 ? digitsPhone.slice(-10) : digitsPhone;
+      if (!/^[0-9]{10}$/.test(normalizedPhone)) {
+        throw new AppError('Please enter a valid 10-digit mobile number', 400);
+      }
+
+      const useOtpOverride = Boolean(otpOverrideEnabled);
+      const cleanOtp = String(adminOtpCode || '').trim();
+      if (useOtpOverride && !/^\d{6}$/.test(cleanOtp)) {
+        throw new AppError('OTP override code must be exactly 6 numeric digits', 400);
+      }
+
+      const parsedCoins = Math.max(0, Number(coins) || 0);
+      let dobDate = new Date('1998-01-01');
+      if (dob) {
+        const parsedDob = new Date(dob);
+        if (isNaN(parsedDob.getTime())) {
+          throw new AppError('Invalid Date of Birth', 400);
+        }
+        const age = calculateAge(parsedDob);
+        if (age !== null && age < 18) {
+          throw new AppError('User must be at least 18 years old', 400);
+        }
+        dobDate = parsedDob;
+      }
+
+      // Check existing non-deleted account by phone
+      const existingByPhone = await User.findOne({
+        phone: { $in: [normalizedPhone, String(phone || '').trim()] },
+        isDeleted: { $ne: true },
+      }).lean();
+      if (existingByPhone) {
+        throw new AppError('An active account with this phone number already exists', 409);
+      }
+
+      // Build unique username
+      let finalUsername = String(username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+      if (finalUsername) {
+        if (finalUsername.length < 3) {
+          throw new AppError('Username must be at least 3 characters', 400);
+        }
+        const existingUsername = await User.findOne({ username: finalUsername, isDeleted: { $ne: true } }).lean();
+        if (existingUsername) {
+          throw new AppError('Username already exists', 409);
+        }
+      } else {
+        const base = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 14) || 'member';
+        finalUsername = `${base}_${normalizedPhone.slice(-4)}_${Date.now().toString().slice(-3)}`;
+      }
+
+      const parseCsv = (val, fallback = []) => {
+        if (Array.isArray(val)) return val.map((x) => String(x).trim()).filter(Boolean);
+        if (typeof val === 'string') return val.split(',').map((x) => x.trim()).filter(Boolean);
+        return fallback;
+      };
+
+      const validGender = ['Male', 'Female', 'Other'].includes(gender)
+        ? gender
+        : (resolvedRole === 'LISTENER' ? 'Female' : 'Male');
+
+      const user = await User.create({
+        name: cleanName,
+        username: finalUsername,
+        phone: normalizedPhone,
+        email: email ? String(email).trim().toLowerCase() : null,
+        gender: validGender,
+        dob: dobDate,
+        language: String(language || 'English').trim(),
+        avatarIndex: Math.min(49, Math.max(0, Number(avatarIndex) || 0)),
+        role: resolvedRole,
+        isVerified: true,
+        isFirstSignup: true,
+        signupTimestamp: new Date(),
+        coins: parsedCoins,
+        interests: parseCsv(interests, []),
+        otpOverrideEnabled: useOtpOverride,
+        adminOtpCode: useOtpOverride ? cleanOtp : null,
+      });
+
+      let listenerDoc = null;
+      if (resolvedRole === 'LISTENER') {
+        const normalizedLanguages = parseCsv(languages, [user.language || 'English']);
+        const normalizedTags = parseCsv(expertiseTags, []);
+        const validStatus = ['approved', 'pending', 'rejected'].includes(listenerStatus) ? listenerStatus : 'approved';
+        const cleanBio = String(bio || '').trim();
+        const cleanHookline = String(hookline || '').trim();
+
+        listenerDoc = await Listener.create({
+          userId: user._id,
+          displayName: String(displayName || cleanName).trim(),
+          bio: cleanBio,
+          status: validStatus,
+          verified: Boolean(verified),
+          bestChoice: Boolean(bestChoice),
+          audioEnabled: audioEnabled !== false,
+          videoEnabled: videoEnabled !== false,
+          chatEnabled: chatEnabled !== false,
+          submittedAt: new Date(),
+          legalDisclaimerAccepted: true,
+          legalDisclaimerAcceptedAt: new Date(),
+          publicProfile: {
+            hookline: cleanHookline,
+            aboutMe: cleanBio,
+            languages: normalizedLanguages.length > 0 ? normalizedLanguages : ['English'],
+            expertiseTags: normalizedTags,
+          },
+        });
+      }
+
+      await ActivityLog.create({
+        user: 'Admin',
+        action: `Created ${resolvedRole.toLowerCase()} profile ${user.name} (${normalizedPhone})${useOtpOverride ? ' with OTP overwrite' : ''}`,
+        type: resolvedRole === 'LISTENER' ? 'listener' : 'user',
+        icon: 'person-add',
+        color: '#8B5CF6',
+      });
+
+      return ApiResponse.created(res, {
+        user: {
+          id: user._id,
+          ...user.toObject(),
+          otpOverrideEnabled: !!user.otpOverrideEnabled,
+          adminOtpCode: user.adminOtpCode || '',
+        },
+        listener: listenerDoc ? {
+          id: listenerDoc._id,
+          userId: user._id,
+          name: user.name,
+          displayName: listenerDoc.displayName,
+          phone: user.phone,
+          status: listenerDoc.status,
+          isVerified: listenerDoc.verified,
+          isBestChoice: listenerDoc.bestChoice,
+          otpOverrideEnabled: !!user.otpOverrideEnabled,
+          adminOtpCode: user.adminOtpCode || '',
+          createdAt: listenerDoc.createdAt,
+        } : null,
+      }, `${resolvedRole === 'LISTENER' ? 'Listener' : 'User'} profile created successfully`);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * PATCH /admin/accounts/:id/otp-override
+   * Enable, update, or disable Admin OTP Overwrite for an existing User or Listener account.
+   */
+  static async updateAccountOtpOverride(req, res, next) {
+    try {
+      const { id } = req.params;
+      const { otpOverrideEnabled, adminOtpCode } = req.body || {};
+
+      let user = await User.findById(id);
+      if (!user) {
+        const listener = await Listener.findById(id).select('userId');
+        if (listener?.userId) {
+          user = await User.findById(listener.userId);
+        }
+      }
+      if (!user || user.isDeleted) {
+        throw new AppError('Account not found', 404);
+      }
+
+      const enabled = Boolean(otpOverrideEnabled);
+      const cleanOtp = String(adminOtpCode || '').trim();
+      if (enabled && !/^\d{6}$/.test(cleanOtp)) {
+        throw new AppError('OTP override code must be exactly 6 numeric digits', 400);
+      }
+
+      user.otpOverrideEnabled = enabled;
+      user.adminOtpCode = enabled ? cleanOtp : null;
+      await user.save();
+
+      await ActivityLog.create({
+        user: 'Admin',
+        action: enabled
+          ? `Enabled OTP overwrite for ${user.name} (${user.phone})`
+          : `Disabled OTP overwrite for ${user.name} (${user.phone})`,
+        type: 'admin',
+        icon: 'key',
+        color: '#8B5CF6',
+      });
+
+      return ApiResponse.success(res, {
+        userId: user._id,
+        otpOverrideEnabled: !!user.otpOverrideEnabled,
+        adminOtpCode: user.adminOtpCode || '',
+      }, enabled ? 'OTP overwrite enabled' : 'OTP overwrite disabled');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * PATCH /admin/accounts/:id/balance
+   * Edit coin balance (User/Listener) or earnings balance (Listener), requiring explicit confirmation.
+   */
+  static async updateAccountBalance(req, res, next) {
+    try {
+      const { id } = req.params;
+      const {
+        balanceType = 'coins',
+        operation = 'set',
+        amount,
+        reason = '',
+        confirmed,
+      } = req.body || {};
+
+      if (confirmed !== true) {
+        throw new AppError('Separate confirmation is required to update balance', 400);
+      }
+
+      const normalizedType = String(balanceType || 'coins').toLowerCase();
+      if (!['coins', 'earnings'].includes(normalizedType)) {
+        throw new AppError('Invalid balance type', 400);
+      }
+
+      const normalizedOp = String(operation || 'set').toLowerCase();
+      if (!['set', 'add', 'deduct'].includes(normalizedOp)) {
+        throw new AppError('Invalid balance operation', 400);
+      }
+
+      const parsedRaw = Number(amount);
+      if (!Number.isFinite(parsedRaw) || parsedRaw < 0) {
+        throw new AppError('Amount must be a non-negative number', 400);
+      }
+      if (normalizedOp !== 'set' && parsedRaw <= 0) {
+        throw new AppError('Adjustment amount must be greater than 0', 400);
+      }
+      if (normalizedType === 'coins' && !Number.isInteger(parsedRaw)) {
+        throw new AppError('Coin amount must be a whole number', 400);
+      }
+
+      let user = await User.findById(id);
+      let listener = null;
+      if (!user) {
+        listener = await Listener.findById(id);
+        if (listener?.userId) {
+          user = await User.findById(listener.userId);
+        }
+      }
+      if (!user || user.isDeleted) {
+        throw new AppError('Account not found', 404);
+      }
+
+      if (normalizedType === 'earnings' && !listener) {
+        listener = await Listener.findOne({ userId: user._id });
+      }
+      if (normalizedType === 'earnings' && !listener) {
+        throw new AppError('Listener profile not found for earnings balance', 404);
+      }
+      if (!listener) {
+        listener = await Listener.findOne({ userId: user._id }).select('_id earnings');
+      }
+
+      const round2 = (n) => Math.round(n * 100) / 100;
+      const cleanAmount = normalizedType === 'coins' ? parsedRaw : round2(parsedRaw);
+      const previousBalance = normalizedType === 'coins'
+        ? Math.max(0, Number(user.coins) || 0)
+        : Math.max(0, Number(listener.earnings) || 0);
+
+      let newBalance;
+      if (normalizedOp === 'set') {
+        newBalance = cleanAmount;
+      } else if (normalizedOp === 'add') {
+        newBalance = normalizedType === 'coins'
+          ? previousBalance + cleanAmount
+          : round2(previousBalance + cleanAmount);
+      } else {
+        if (cleanAmount > previousBalance) {
+          throw new AppError(
+            normalizedType === 'coins'
+              ? `Cannot deduct ${cleanAmount} coins from current balance (${previousBalance})`
+              : `Cannot deduct ₹${cleanAmount} from current earnings (₹${previousBalance})`,
+            400
+          );
+        }
+        newBalance = normalizedType === 'coins'
+          ? previousBalance - cleanAmount
+          : round2(previousBalance - cleanAmount);
+      }
+
+      const delta = normalizedType === 'coins'
+        ? newBalance - previousBalance
+        : round2(newBalance - previousBalance);
+
+      if (delta === 0) {
+        throw new AppError('New balance must differ from current balance', 400);
+      }
+
+      const cleanReason = String(reason || '').trim().slice(0, 200);
+      const adminActor = req.user?.id || 'Admin';
+
+      if (normalizedType === 'coins') {
+        user.coins = newBalance;
+        await user.save();
+
+        await Transaction.create({
+          userId: user._id,
+          type: 'admin_adjustment',
+          coins: delta,
+          amount: 0,
+          description: cleanReason
+            ? `Admin coin balance edit: ${cleanReason}`
+            : `Admin coin balance edit (${delta > 0 ? '+' : ''}${delta} coins)`,
+          status: 'completed',
+          metadata: {
+            balanceType: 'coins',
+            operation: normalizedOp,
+            previousBalance,
+            newBalance,
+            delta,
+            reason: cleanReason,
+            adjustedBy: adminActor,
+          },
+        });
+      } else {
+        const PayoutController = require('./payoutController');
+        const ledgerTotal = await PayoutController.computeTotalEarnings(user._id);
+        const ledgerDelta = round2(newBalance - ledgerTotal);
+
+        listener.earnings = newBalance;
+        await listener.save();
+
+        if (Math.abs(ledgerDelta) >= 0.01) {
+          await Transaction.create({
+            userId: user._id,
+            type: 'admin_adjustment',
+            amount: ledgerDelta,
+            coins: 0,
+            description: cleanReason
+              ? `Admin earnings balance edit: ${cleanReason}`
+              : `Admin earnings balance edit (${delta > 0 ? '+' : '-'}₹${Math.abs(delta)})`,
+            status: 'completed',
+            metadata: {
+              balanceType: 'earnings',
+              operation: normalizedOp,
+              previousBalance,
+              newBalance,
+              delta,
+              ledgerDelta,
+              reason: cleanReason,
+              adjustedBy: adminActor,
+            },
+          });
+        }
+      }
+
+      const io = req.app?.get?.('io');
+      if (io) {
+        io.to(`user_${user._id.toString()}`).emit('balance_updated', {
+          coins: user.coins,
+          earnings: listener ? listener.earnings : undefined,
+          reason: 'admin_adjustment',
+        });
+      }
+
+      const balanceLabel = normalizedType === 'coins'
+        ? `${previousBalance} -> ${newBalance} coins`
+        : `₹${previousBalance} -> ₹${newBalance}`;
+
+      await ActivityLog.create({
+        user: 'Admin',
+        action: `Updated ${normalizedType} balance for ${user.name} (${balanceLabel})${cleanReason ? ` — ${cleanReason}` : ''}`,
+        type: 'admin',
+        icon: 'wallet',
+        color: '#8B5CF6',
+      });
+
+      return ApiResponse.success(res, {
+        userId: user._id,
+        listenerId: listener?._id || null,
+        balanceType: normalizedType,
+        operation: normalizedOp,
+        previousBalance,
+        newBalance,
+        delta,
+        coins: user.coins,
+        earnings: listener ? listener.earnings : undefined,
+      }, `${normalizedType === 'coins' ? 'Coin' : 'Earnings'} balance updated successfully`);
     } catch (err) {
       next(err);
     }

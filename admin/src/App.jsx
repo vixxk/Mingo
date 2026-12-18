@@ -20,6 +20,7 @@ import MemberReports from './pages/MemberReports'
 import Transactions from './pages/Transactions'
 import Exports from './pages/Exports'
 import Activities from './pages/Activities'
+import Promotions from './pages/Promotions'
 import Ads from './pages/Ads'
 
 function ProtectedRoute({ children }) {
@@ -77,6 +78,7 @@ export default function App() {
             <Route path="reports" element={<MemberReports />} />
             <Route path="exports" element={<Exports />} />
             <Route path="activities" element={<Activities />} />
+            <Route path="promotions" element={<Promotions />} />
             <Route path="ads" element={<Ads />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

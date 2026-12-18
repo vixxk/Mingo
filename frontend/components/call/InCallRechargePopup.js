@@ -17,7 +17,7 @@ import { walletAPI } from '../../utils/api';
 import { iapService } from '../../utils/iap';
 
 const DEFAULT_PACKAGES = [
-  { id: '1',  googleProductId: 'mingo_coins_80',    coins: 80,    originalPrice: 62,    price: 62,    discount: 0,  tag: 'Starter Offer', subTag: '' },
+  { id: '1',  googleProductId: 'mingo_coins_80',    offerGoogleProductId: 'mingo_coins_80_offer', coins: 80,    originalPrice: 62,    price: 62,    discount: 0,  tag: 'Starter Offer', subTag: '' },
   { id: '2',  googleProductId: 'mingo_coins_300',   coins: 300,   originalPrice: 149,   price: 149,   discount: 0,  tag: '',              subTag: '' },
   { id: '3',  googleProductId: 'mingo_coins_450',   coins: 450,   originalPrice: 251,   price: 251,   discount: 0,  tag: 'Most Popular',  subTag: '' },
   { id: '4',  googleProductId: 'mingo_coins_1100',  coins: 1100,  originalPrice: 550,   price: 550,   discount: 0,  tag: 'Hot',           subTag: '' },
@@ -53,9 +53,10 @@ export default function InCallRechargePopup({ visible, onClose, onRechargeSucces
       if (res?.data?.obfuscatedAccountId) {
         setObfuscatedAccountId(res.data.obfuscatedAccountId);
       }
-      let loadedPackages = (res?.data?.packages && res.data.packages.length > 0)
+      let loadedPackages = ((res?.data?.packages && res.data.packages.length > 0)
         ? res.data.packages
-        : DEFAULT_PACKAGES;
+        : DEFAULT_PACKAGES
+      ).filter((p) => !p.isPopupOnly && String(p.id) !== '14' && p.googleProductId !== 'mingo_coins_75');
 
       if (Platform.OS === 'android' && iapService.isSupportedRuntime()) {
         try {

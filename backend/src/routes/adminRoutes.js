@@ -10,6 +10,9 @@ router.use(authenticate, authorize(...ADMIN_ROLES));
 router.get('/stats', AdminController.getStats);
 router.get('/badges', AdminController.getBadgeCounts);
 router.get('/export-data', AdminController.getExportData);
+router.post('/accounts', AdminController.createAccount);
+router.patch('/accounts/:id/otp-override', AdminController.updateAccountOtpOverride);
+router.patch('/accounts/:id/balance', AdminController.updateAccountBalance);
 router.get('/users', AdminController.getUsers);
 router.get('/listeners', AdminController.getListeners);
 router.get('/listeners/best-choice', AdminController.getBestChoiceListeners);
@@ -48,11 +51,21 @@ router.delete('/coin-packages/:id', AdminController.deleteCoinPackage);
 router.get('/payouts', AdminController.getPayouts);
 router.get('/payouts/export', AdminController.getPayoutsExport);
 router.patch('/payouts/:id', AdminController.updatePayoutStatus);
+router.patch('/payouts/:id/notes', AdminController.updatePayoutNotes);
+router.post('/payouts/:id/message', AdminController.sendPayoutMessage);
 
 // Settings
 router.get('/settings', AdminController.getSettings);
 router.patch('/settings', AdminController.updateSettings);
 router.post('/ringtone/upload-url', AdminController.getRingtoneUploadUrl);
+router.post('/offer-icon/upload-url', AdminController.getOfferIconUploadUrl);
+
+// Sample / Fake Listener Profiles
+router.get('/sample-listeners', AdminController.getSampleListeners);
+router.post('/sample-listeners', AdminController.createSampleListener);
+router.post('/sample-listeners/reset', AdminController.resetSampleListeners);
+router.patch('/sample-listeners/:id', AdminController.updateSampleListener);
+router.delete('/sample-listeners/:id', AdminController.deleteSampleListener);
 
 // Notifications
 router.post('/notifications/send', AdminController.sendPushNotification);

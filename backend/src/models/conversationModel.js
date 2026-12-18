@@ -7,6 +7,11 @@ const conversationSchema = new mongoose.Schema(
       ref: 'User',
       required: true,
     }],
+    sampleListenerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'SampleListener',
+      default: null,
+    },
     lastMessage: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Message',
@@ -39,6 +44,7 @@ const conversationSchema = new mongoose.Schema(
 );
 
 conversationSchema.index({ participants: 1 });
+conversationSchema.index({ participants: 1, sampleListenerId: 1 });
 conversationSchema.index({ updatedAt: -1 });
 
 module.exports = mongoose.model('Conversation', conversationSchema);

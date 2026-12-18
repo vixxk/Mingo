@@ -6,6 +6,7 @@ import {
   IoStar, IoPerson, IoDocumentText,
 } from 'react-icons/io5'
 import { adminAPI } from '../utils/api'
+import { sortByLatest } from '../utils/sortByLatest'
 import ToastNotification from '../components/shared/ToastNotification'
 import { Skeleton } from '../components/admin/Skeleton'
 
@@ -383,7 +384,8 @@ export default function ProfileApprovals() {
       const res = await adminAPI.getProfileApprovals({ limit: 100, ...params })
       const responseData = res.data || res
       const rawApprovals = responseData.approvals || responseData || []
-      setApprovals(Array.isArray(rawApprovals) ? rawApprovals.map(mapApproval) : [])
+      const mapped = Array.isArray(rawApprovals) ? rawApprovals.map(mapApproval) : []
+      setApprovals(sortByLatest(mapped, ['createdAt', 'profileSubmittedAt', 'updatedAt']))
     } catch (e) {
       setToast({ visible: true, message: e.message || 'Failed to load approvals', type: 'error' })
       setApprovals([])
