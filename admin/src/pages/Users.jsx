@@ -55,7 +55,8 @@ export default function Users() {
     const load = async () => {
       try {
         setLoading(true)
-        const params = { page, limit: 20 }
+        const pageSize = 50
+        const params = { page, limit: pageSize }
         if (searchTerm) params.search = searchTerm
         if (startDate) params.startDate = startDate
         if (endDate) params.endDate = endDate
@@ -65,9 +66,11 @@ export default function Users() {
 
         const res = await adminAPI.getUsers(params)
         const data = res.data || res
-        setUsers(sortByLatest(data.users || data || [], ['createdAt', 'updatedAt']))
-        setTotalPages(data.totalPages || 1)
-        setTotalUsers(data.total || (data.users ? data.users.length : 0))
+        const list = data.users || data || []
+        const total = data.total ?? (Array.isArray(list) ? list.length : 0)
+        setUsers(sortByLatest(list, ['createdAt', 'updatedAt']))
+        setTotalPages(data.totalPages || Math.ceil(total / pageSize) || 1)
+        setTotalUsers(total)
         if (data.counts) setCounts(data.counts)
       } catch (e) {
         setToast({ visible: true, message: e.message || 'Failed to load users', type: 'error' })
@@ -412,7 +415,7 @@ export default function Users() {
             <IoChevronBack size={18} />
           </button>
           <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-secondary)' }}>
-            Page {page} of {totalPages}
+            Page {page} of {totalPages}{totalUsers > 0 ? ` (${totalUsers} total)` : ''}
           </span>
           <button
             onClick={() => setPage(p => Math.min(totalPages, p + 1))}

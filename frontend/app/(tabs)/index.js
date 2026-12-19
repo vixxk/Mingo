@@ -723,12 +723,12 @@ export default function HomeScreen() {
           avatarIndex: l.avatarIndex || 0,
         }));
 
-        // Sort: Active listeners first, then Inactive
+        // Sort: Active (online) listeners first, then Inactive (offline),
+        // preserving backend ordering so only 1 busy sample profile stays at top
+        // and the other stays mixed randomly among online profiles.
         mappedListeners.sort((a, b) => {
           if (a.isLive && !b.isLive) return -1;
           if (!a.isLive && b.isLive) return 1;
-          if (a.isBusy && !b.isBusy) return -1;
-          if (!a.isBusy && b.isBusy) return 1;
           return 0;
         });
 
@@ -881,7 +881,7 @@ export default function HomeScreen() {
 
           const pool = promoConfigRef.current?.sampleCallerPool || [];
           const picked = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : null;
-          const resolvedName = (sim.callerName && sim.callerName.trim()) || picked?.name || 'Pooja Sharma';
+          const resolvedName = (sim.callerName && sim.callerName.trim()) || picked?.name || 'Pooja';
           const resolvedAvatar =
             sim.callerName && sim.callerName.trim()
               ? String(sim.callerAvatarIndex ?? 2)

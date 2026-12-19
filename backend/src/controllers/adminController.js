@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const User = require('../models/userModel');
 const Listener = require('../models/listenerModel');
 const Session = require('../models/sessionModel');
@@ -391,7 +392,9 @@ class AdminController {
         for (const [roomName, room] of io.sockets.adapter.rooms.entries()) {
           if (roomName.startsWith('user_') && room.size > 0) {
             const userIdStr = roomName.replace('user_', '');
-            onlineUserIds.push(userIdStr);
+            if (mongoose.Types.ObjectId.isValid(userIdStr)) {
+              onlineUserIds.push(userIdStr);
+            }
           }
         }
       }
@@ -402,17 +405,19 @@ class AdminController {
       } else if (status === 'offline') {
         filter._id = { $nin: onlineUserIds };
         filter.isDeleted = { $ne: true };
-        filter.isBanned = { $ne: true };
       } else if (status === 'deleted') {
         filter.isDeleted = true;
       }
       // 'all' — show all users, no exclusions
 
+      const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+      const limitNum = Math.max(parseInt(limit, 10) || 50, 1);
+
       const users = await User.find(filter)
         .select('-__v')
         .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(parseInt(limit));
+        .skip((pageNum - 1) * limitNum)
+        .limit(limitNum);
 
       const total = await User.countDocuments(filter);
 
@@ -429,7 +434,7 @@ class AdminController {
           counts.deleted += 1;
         } else if (onlineSet.has(u._id.toString())) {
           counts.online += 1;
-        } else if (!u.isBanned) {
+        } else {
           counts.offline += 1;
         }
       }
@@ -458,7 +463,7 @@ class AdminController {
         };
       }));
 
-      return ApiResponse.success(res, { users: enrichedUsers, total, counts, page: parseInt(page), limit: parseInt(limit) }, 'Users retrieved');
+      return ApiResponse.success(res, { users: enrichedUsers, total, totalPages: Math.ceil(total / limitNum) || 1, counts, page: pageNum, limit: limitNum }, 'Users retrieved');
     } catch (err) {
       next(err);
     }
@@ -513,27 +518,36 @@ class AdminController {
       const total = await Listener.countDocuments(filter);
 
       // Status tab counts are scoped to the same period + search filters as the
-      // list — not global totals — so the badges stay meaningful. Mirrors the
-      // frontend's tab logic (online/pending/approved/verified/bestChoice/rejected
-      // exclude banned+deleted; deleted includes deleted).
+      // list — not global totals or narrowed by status/bestChoice — so every
+      // badge matches the exact rows shown when that tab is selected.
       const countsFilter = {};
       if (startDate || endDate) countsFilter.createdAt = filter.createdAt;
+      const countsUserQuery = {};
       if (search) {
-        countsFilter.userId = { $in: validUserIds };
-      } else {
-        const existingUserIds = await User.find({}).select('_id');
-        countsFilter.userId = { $in: existingUserIds.map(u => u._id) };
+        countsUserQuery.$or = [
+          { name: { $regex: search, $options: 'i' } },
+          { username: { $regex: search, $options: 'i' } },
+          { phone: { $regex: search, $options: 'i' } },
+        ];
       }
+      const countsUsersList = await User.find(countsUserQuery).select('_id');
+      countsFilter.userId = { $in: countsUsersList.map(u => u._id) };
       const countsListeners = await Listener.find(countsFilter)
         .populate('userId', 'isBanned isDeleted');
-      const counts = { all: 0, online: 0, pending: 0, approved: 0, verified: 0, bestChoice: 0, rejected: 0, deleted: 0 };
+      const counts = { all: 0, online: 0, pending: 0, approved: 0, verified: 0, bestChoice: 0, rejected: 0, deleted: 0, banned: 0 };
       for (const l of countsListeners) {
         if (!l.userId) continue;
         const isBanned = l.userId.isBanned || false;
         const isDeleted = l.userId.isDeleted || false;
         counts.all += 1;
-        if (isDeleted) counts.deleted += 1;
-        if (isDeleted || isBanned) continue;
+        if (isDeleted) {
+          counts.deleted += 1;
+          continue;
+        }
+        if (isBanned) {
+          counts.banned += 1;
+          continue;
+        }
         if (l.isOnline) counts.online += 1;
         if (l.status === 'pending') counts.pending += 1;
         if (l.status === 'approved') counts.approved += 1;
@@ -546,6 +560,7 @@ class AdminController {
         id: l._id,
         userId: l.userId?._id,
         name: l.userId?.name || l.displayName,
+        username: l.userId?.username || '',
         phone: l.userId?.phone,
         status: l.status,
         isVerified: l.verified,
@@ -573,7 +588,7 @@ class AdminController {
         createdAt: l.createdAt,
       }));
 
-      return ApiResponse.success(res, { listeners: result, total, counts, page: parseInt(page), limit: parseInt(limit) }, 'Listeners retrieved');
+      return ApiResponse.success(res, { listeners: result, total, totalPages: Math.ceil(total / limitNum) || 1, counts, page: pageNum, limit: limitNum }, 'Listeners retrieved');
     } catch (err) {
       next(err);
     }
@@ -1085,8 +1100,10 @@ class AdminController {
       });
 
       const total = await ActivityLog.countDocuments();
+      const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+      const limitNum = Math.max(parseInt(limit, 10) || 20, 1);
 
-      return ApiResponse.success(res, { activities, total }, 'Activities retrieved');
+      return ApiResponse.success(res, { activities, total, totalPages: Math.ceil(total / limitNum) || 1, page: pageNum, limit: limitNum }, 'Activities retrieved');
     } catch (err) {
       next(err);
     }
@@ -1144,10 +1161,16 @@ class AdminController {
         MemberReport.countDocuments(countsFilter),
       ]);
 
+      const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+      const limitNum = Math.max(parseInt(limit, 10) || 20, 1);
+
       return ApiResponse.success(res, {
         reports,
         total,
+        totalPages: Math.ceil(total / limitNum) || 1,
         totalAll,
+        page: pageNum,
+        limit: limitNum,
         counts: { pending: pendingCount, resolved: resolvedCount, dismissed: dismissedCount }
       }, 'Reports retrieved');
     } catch (err) {
@@ -2470,12 +2493,16 @@ class AdminController {
         };
       }));
 
+      const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+      const limitNum = Math.max(parseInt(limit, 10) || 30, 1);
+
       return ApiResponse.success(res, {
         sessions: result,
         total,
+        totalPages: Math.ceil(total / limitNum) || 1,
         counts: { active: activeCount, completed: completedCount, cancelled: cancelledCount },
-        page: parseInt(page),
-        limit: parseInt(limit),
+        page: pageNum,
+        limit: limitNum,
       }, 'Sessions retrieved');
     } catch (err) {
       next(err);
@@ -3022,6 +3049,7 @@ class AdminController {
       return ApiResponse.success(res, {
         conversations: paginated,
         total,
+        totalPages: Math.ceil(total / limitNum) || 1,
         counts: statusCounts,
         page: pageNum,
         limit: limitNum,
@@ -3177,8 +3205,9 @@ class AdminController {
           totalRevenue,
           totalCount,
         },
-        page: parseInt(page),
-        limit: parseInt(limit),
+        page: Math.max(parseInt(page, 10) || 1, 1),
+        limit: Math.max(parseInt(limit, 10) || 50, 1),
+        totalPages: Math.ceil(total / Math.max(parseInt(limit, 10) || 50, 1)) || 1,
       }, 'Transactions retrieved');
     } catch (err) {
       next(err);

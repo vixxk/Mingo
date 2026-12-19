@@ -151,6 +151,10 @@ const systemSettingsSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    sampleFirstNamesV1Migrated: {
+      type: Boolean,
+      default: false,
+    },
     oopsLowBalanceV1Migrated: {
       type: Boolean,
       default: false,

@@ -552,7 +552,7 @@ function RootLayout() {
         callId: cid,
         roomId: `sim_room_${Date.now()}`,
         callerId: simData.callerId || 'sample_sim',
-        callerName: simData.callerName || 'Pooja Sharma',
+        callerName: simData.callerName || 'Pooja',
         avatarIndex: String(simData.avatarIndex ?? '2'),
         gender: simData.gender || 'Female',
         callType: simData.callType || 'audio',

@@ -269,7 +269,7 @@ export default function EmptyWalletPopupEditor({
               <input
                 type="text"
                 maxLength={80}
-                placeholder="e.g. Riya Sen"
+                placeholder="e.g. Riya"
                 value={sim.callerName || ''}
                 onChange={(e) => onChange({ ...sim, callerName: e.target.value })}
                 style={inputStyle}

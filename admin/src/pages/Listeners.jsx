@@ -145,9 +145,10 @@ export default function Listeners() {
 
   const filteredListeners = listeners.filter(l => {
     const name = (l.name || '').toLowerCase()
+    const username = (l.username || '').toLowerCase()
     const phone = (l.phone || '').toLowerCase()
     const s = search.toLowerCase()
-    if (s && !name.includes(s) && !phone.includes(s)) return false
+    if (s && !name.includes(s) && !username.includes(s) && !phone.includes(s)) return false
     if (activeTab === 'All') return true
     if (activeTab === 'Online') return l.isOnline && !l.isBanned && !l.isDeleted
     if (activeTab === 'Pending') return l.status === 'pending' && !l.isBanned && !l.isDeleted

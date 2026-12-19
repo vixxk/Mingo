@@ -124,12 +124,46 @@ class ListenerService {
       console.warn('[ListenerService] Sample listeners load warning:', sampleErr.message);
     }
 
-    // Sort by language match first, then by recommended score descending
+    // Sort by online first, then language match, then recommended score descending
     results.sort((a, b) => {
+      if (a.isOnline && !b.isOnline) return -1;
+      if (!a.isOnline && b.isOnline) return 1;
       if (a.speaksUserLanguage && !b.speaksUserLanguage) return -1;
       if (!a.speaksUserLanguage && b.speaksUserLanguage) return 1;
       return b.score - a.score;
     });
+
+    // Position the busy fake/sample profiles among online profiles:
+    // Keep 1 busy sample profile pinned at the very top (index 0), and mix any
+    // other busy sample profile(s) at a random position among the rest of the online profiles.
+    const onlineResults = results.filter((r) => r.isOnline);
+    const offlineResults = results.filter((r) => !r.isOnline);
+    const busySamples = onlineResults.filter((r) => r.isSample && r.isBusy);
+
+    if (busySamples.length > 0) {
+      const topBusySample = busySamples[0];
+      const otherBusySamples = busySamples.slice(1);
+      const otherBusyIds = new Set(busySamples.map((r) => String(r.id)));
+      const nonBusyOnline = onlineResults.filter((r) => !otherBusyIds.has(String(r.id)));
+
+      // Insert remaining busy sample profile(s) at a pseudo-random position within nonBusyOnline
+      // (keyed to id + busySince so it stays stable during the same busy stint and moves when rotated).
+      for (const sample of otherBusySamples) {
+        const seedStr = `${sample.id}:${sample.busySince ? new Date(sample.busySince).getTime() : 0}`;
+        let hash = 0;
+        for (let i = 0; i < seedStr.length; i += 1) {
+          hash = (hash * 31 + seedStr.charCodeAt(i)) >>> 0;
+        }
+        // Choose an index >= 1 (when there are other online profiles) so it mixes in rather than sitting right under the top one
+        const minIdx = nonBusyOnline.length > 0 ? 1 : 0;
+        const maxIdx = nonBusyOnline.length;
+        const insertIdx = minIdx + (hash % (maxIdx - minIdx + 1));
+        nonBusyOnline.splice(insertIdx, 0, sample);
+      }
+
+      const arranged = [topBusySample, ...nonBusyOnline, ...offlineResults];
+      return arranged.slice(0, limit);
+    }
 
     return results.slice(0, limit);
   }

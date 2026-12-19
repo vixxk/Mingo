@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 
 const DEFAULT_SAMPLE_PROFILES = [
   {
-    name: 'Riya Sen',
+    name: 'Riya',
     category: 'Bengali',
     languages: ['Bengali', 'Hindi'],
     gender: 'Female',
@@ -22,7 +22,7 @@ const DEFAULT_SAMPLE_PROFILES = [
     gradientColors: ['#EC4899', '#8B5CF6'],
   },
   {
-    name: 'Madhurima Das',
+    name: 'Madhurima',
     category: 'Bengali',
     languages: ['Bengali', 'English'],
     gender: 'Female',
@@ -42,7 +42,7 @@ const DEFAULT_SAMPLE_PROFILES = [
     gradientColors: ['#8B5CF6', '#3B82F6'],
   },
   {
-    name: 'Pooja Sharma',
+    name: 'Pooja',
     category: 'Hindi',
     languages: ['Hindi', 'English'],
     gender: 'Female',
@@ -62,7 +62,7 @@ const DEFAULT_SAMPLE_PROFILES = [
     gradientColors: ['#F43F5E', '#A855F7'],
   },
   {
-    name: 'Anjali Verma',
+    name: 'Anjali',
     category: 'Hindi',
     languages: ['Hindi'],
     gender: 'Female',
@@ -82,7 +82,7 @@ const DEFAULT_SAMPLE_PROFILES = [
     gradientColors: ['#3B82F6', '#06B6D4'],
   },
   {
-    name: "Grace D'Souza",
+    name: 'Grace',
     category: 'Christian',
     languages: ['English', 'Hindi'],
     gender: 'Female',
@@ -102,7 +102,7 @@ const DEFAULT_SAMPLE_PROFILES = [
     gradientColors: ['#A855F7', '#6366F1'],
   },
   {
-    name: 'Natalia Rodrigues',
+    name: 'Natalia',
     category: 'Christian',
     languages: ['English', 'Hindi'],
     gender: 'Female',
@@ -238,6 +238,27 @@ sampleListenerSchema.statics.ensureSeeded = async function (settingsDoc = null) 
   if (!settings.sampleChatEnabledV1Migrated) {
     await this.updateMany({}, { $set: { chatEnabled: true } });
     settings.sampleChatEnabledV1Migrated = true;
+    await settings.save();
+  }
+  if (!settings.sampleFirstNamesV1Migrated) {
+    const allSamples = await this.find({}).select('_id name').lean();
+    const ops = [];
+    for (const s of allSamples) {
+      const trimmed = String(s.name || '').trim();
+      const firstName = trimmed.split(/\s+/)[0];
+      if (firstName && firstName !== s.name) {
+        ops.push({
+          updateOne: {
+            filter: { _id: s._id },
+            update: { $set: { name: firstName } },
+          },
+        });
+      }
+    }
+    if (ops.length > 0) {
+      await this.bulkWrite(ops);
+    }
+    settings.sampleFirstNamesV1Migrated = true;
     await settings.save();
   }
   return seeded;

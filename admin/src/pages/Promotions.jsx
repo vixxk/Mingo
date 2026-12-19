@@ -1137,7 +1137,7 @@ export default function Promotions() {
                     required
                     value={profileForm.name}
                     onChange={(e) => setProfileForm((f) => ({ ...f, name: e.target.value }))}
-                    placeholder="e.g. Riya Sen"
+                    placeholder="e.g. Riya"
                     style={inputStyle}
                   />
                 </div>
